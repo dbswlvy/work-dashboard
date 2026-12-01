@@ -1,2336 +1,1234 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <meta name="theme-color" content="#2563eb">
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="default">
-    <meta name="apple-mobile-web-app-title" content="업무실적관리">
-    <title>업무 보고 및 실적 관리 대시보드</title>
-    <!-- 동적 PWA Manifest 및 아이콘 -->
-    <link id="pwa-manifest-link" rel="manifest">
-    <link id="apple-touch-icon-link" rel="apple-touch-icon">
-    <link id="favicon-link" rel="icon" type="image/svg+xml">
-    <!-- Tailwind CSS CDN -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Pretendard Font -->
-    <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
-    <!-- Firebase JS SDK v10 (Compat 모드: 단일 HTML 파일에서 즉시 실행 가능) -->
-    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-    <style>
-        body {
-            font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, Roboto, 'Helvetica Neue', 'Segoe UI', 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif;
-            background-color: #F8FAFC;
-            color: #0F172A;
-            overscroll-behavior-y: none;
-        }
-
-        /* 커스텀 스크롤바 */
-        ::-webkit-scrollbar { width: 6px; height: 6px; }
-        ::-webkit-scrollbar-track { background: #F1F5F9; }
-        ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 9999px; }
-        ::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
-
-        /* 커스텀 체크박스 */
-        .custom-checkbox {
-            appearance: none;
-            -webkit-appearance: none;
-            width: 1.25rem;
-            height: 1.25rem;
-            border: 2px solid #CBD5E1;
-            border-radius: 0.375rem;
-            background-color: #FFFFFF;
-            cursor: pointer;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            transition: all 0.15s ease-in-out;
-            flex-shrink: 0;
-        }
-        .custom-checkbox:hover { border-color: #2563EB; }
-        .custom-checkbox:checked { background-color: #2563EB; border-color: #2563EB; }
-        .custom-checkbox:checked::after {
-            content: '';
-            width: 0.35rem;
-            height: 0.65rem;
-            border: solid white;
-            border-width: 0 2px 2px 0;
-            transform: rotate(45deg);
-            margin-bottom: 2px;
-        }
-
-        /* 토스트 알림 애니메이션 */
-        @keyframes slideUpFade {
-            0% { opacity: 0; transform: translate(-50%, 16px); }
-            12% { opacity: 1; transform: translate(-50%, 0); }
-            88% { opacity: 1; transform: translate(-50%, 0); }
-            100% { opacity: 0; transform: translate(-50%, -8px); }
-        }
-        .toast-animate {
-            animation: slideUpFade 2.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-        }
-    </style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>업무 보고 및 실적 관리 대시보드</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Firebase SDK (Compat) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <style>
+    @import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css');
+    body { font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif; background-color: #f8fafc; color: #1e293b; }
+    .report-mode .hide-in-report { display: none !important; }
+    .tab-active { background-color: #2563eb; color: #ffffff; border-color: #2563eb; box-shadow: 0 2px 6px rgba(37, 99, 235, 0.25); }
+    .tab-inactive { background-color: #ffffff; color: #475569; border-color: #cbd5e1; }
+    .tab-inactive:hover { background-color: #f1f5f9; color: #1e293b; }
+  </style>
 </head>
-<body class="min-h-screen flex flex-col antialiased selection:bg-blue-100 selection:text-blue-900">
+<body class="min-h-screen flex flex-col">
 
-    <!-- ===================================================================== -->
-    <!-- 상단 고정 헤더 & 글로벌 액션 툴바                                       -->
-    <!-- ===================================================================== -->
-    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-2xs">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-3.5 pb-0">
-            <div class="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3 pb-3.5">
-                <!-- 좌측: 앱 타이틀 & 실시간 상태 -->
-                <div class="flex items-start sm:items-center gap-3">
-                    <div class="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-gradient-to-br from-blue-600 to-blue-700 text-white font-bold shadow-sm shrink-0">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"></path>
-                        </svg>
-                    </div>
-                    <div>
-                        <div class="flex flex-wrap items-center gap-2">
-                            <h1 class="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">업무 보고 및 실적 관리 대시보드</h1>
-                            <span id="reportModeBadge" class="hidden px-2.5 py-0.5 text-[11px] font-semibold bg-blue-600 text-white rounded-full">보고용 프레젠테이션 모드</span>
-                        </div>
-                        <p id="headerMetaSummary" class="text-xs text-slate-500 mt-0.5 flex flex-wrap items-center gap-1.5">
-                            <!-- JS 동적 업데이트 -->
-                        </p>
-                    </div>
-                </div>
-
-                <!-- 우측: 글로벌 액션 버튼 모음 -->
-                <div class="flex flex-wrap items-center gap-2">
-                    <!-- 1. 클라우드 동기화 버튼 (항상 명확하게 노출) -->
-                    <button type="button" id="cloudSyncBtn" onclick="openCloudModal()" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs sm:text-sm font-semibold rounded-lg border transition-colors cursor-pointer bg-slate-100 text-slate-700 border-slate-300 hover:bg-slate-200/70">
-                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z"></path>
-                        </svg>
-                        <span>클라우드 동기화</span>
-                        <span id="cloudStatusBadge" class="px-1.5 py-0.5 text-[10px] font-bold rounded bg-slate-200 text-slate-700">로컬 모드</span>
-                    </button>
-
-                    <!-- 2. 보고용 텍스트 복사 -->
-                    <button type="button" id="copyReportBtn" onclick="copyReportSummary()" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs sm:text-sm font-medium text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-lg transition-colors cursor-pointer">
-                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"></path>
-                        </svg>
-                        <span>보고용 텍스트 복사</span>
-                    </button>
-
-                    <!-- 3. 보고용 모드 토글 -->
-                    <button type="button" id="toggleReportModeBtn" onclick="toggleReportMode()" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs sm:text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg shadow-2xs transition-colors cursor-pointer">
-                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path>
-                        </svg>
-                        <span id="toggleReportModeText">보고용 모드</span>
-                    </button>
-
-                    <!-- 4. 백업 저장 / 불러오기 / 앱 실행 안내 (보고용 모드에서는 숨김) -->
-                    <div id="utilityControls" class="flex flex-wrap items-center gap-1.5 pl-0 sm:pl-2 sm:border-l border-slate-200">
-                        <button type="button" onclick="exportJSON()" title="전체 데이터 JSON 백업" class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-600 bg-white hover:bg-slate-50 border border-slate-200 rounded-lg transition-colors cursor-pointer">
-                            <svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
-                            </svg>
-                            백업 저장
-                        </button>
-                        <label title="JSON 백업 파일 불러오기" class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-600 bg-white hover:bg-slate-50 border border-slate-200 rounded-lg transition-colors cursor-pointer">
-                            <svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path>
-                            </svg>
-                            백업 불러오기
-                            <input type="file" id="importFileInput" accept=".json" class="hidden" onchange="importJSON(event)">
-                        </label>
-                        <button type="button" onclick="openAppGuideModal()" title="웹앱 설치 및 독립 창 실행 안내" class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-600 bg-white hover:bg-slate-50 border border-slate-200 rounded-lg transition-colors cursor-pointer">
-                            <svg class="w-3.5 h-3.5 text-blue-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path>
-                            </svg>
-                            앱 실행 안내
-                        </button>
-                    </div>
-                </div>
-            </div>
-
-            <!-- 상단 메인 탭 네비게이션 (3개 탭) -->
-            <nav class="flex items-center gap-5 sm:gap-7 -mb-px overflow-x-auto" aria-label="메인 기능 탭">
-                <button type="button" id="tabBtnWork" onclick="switchMainTab('WORK')" class="inline-flex items-center gap-2 py-3 px-1 border-b-2 border-blue-600 text-sm font-bold text-blue-600 whitespace-nowrap transition-colors cursor-pointer">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
-                    </svg>
-                    <span>업무 보고 및 투두</span>
-                    <span id="badgeCountWork" class="px-2 py-0.5 text-[11px] font-semibold bg-blue-100 text-blue-700 rounded-full">5</span>
-                </button>
-
-                <button type="button" id="tabBtnHistory" onclick="switchMainTab('HISTORY')" class="inline-flex items-center gap-2 py-3 px-1 border-b-2 border-transparent text-sm font-medium text-slate-500 hover:text-slate-800 hover:border-slate-300 whitespace-nowrap transition-colors cursor-pointer">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-                    </svg>
-                    <span>실적 히스토리</span>
-                    <span id="badgeCountHistory" class="px-2 py-0.5 text-[11px] font-semibold bg-slate-100 text-slate-600 rounded-full">0</span>
-                </button>
-
-                <button type="button" id="tabBtnAccounts" onclick="switchMainTab('ACCOUNTS')" class="inline-flex items-center gap-2 py-3 px-1 border-b-2 border-transparent text-sm font-medium text-slate-500 hover:text-slate-800 hover:border-slate-300 whitespace-nowrap transition-colors cursor-pointer">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"></path>
-                    </svg>
-                    <span>계정 · 담당자 관리</span>
-                    <span id="badgeCountAccounts" class="px-2 py-0.5 text-[11px] font-semibold bg-slate-100 text-slate-600 rounded-full">0</span>
-                </button>
-            </nav>
+  <!-- 상단 헤더 -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-blue-600 text-white flex items-center justify-center font-bold text-lg shadow-sm">W</div>
+        <div>
+          <h1 class="text-lg font-bold text-slate-900 leading-tight">업무 보고 및 실적 관리</h1>
+          <p class="text-xs text-slate-500">실무 체크 · 영구 실적 히스토리 · 계정 및 담당자 통합</p>
         </div>
-    </header>
+      </div>
 
-    <!-- ===================================================================== -->
-    <!-- TAB 1: 업무 보고 및 투두                                               -->
-    <!-- ===================================================================== -->
-    <main id="viewWork" class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-8">
-        <!-- 상단: 대표 보고용 대분류 요약 카드 -->
-        <section aria-labelledby="exec-summary-title">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
-                <div>
-                    <div class="flex items-center gap-2">
-                        <span class="w-1.5 h-5 bg-blue-600 rounded-full"></span>
-                        <h2 id="exec-summary-title" class="text-base sm:text-lg font-bold text-slate-900">담당 업무 대분류 요약 (Executive Summary)</h2>
-                    </div>
-                    <p class="text-xs sm:text-sm text-slate-500 mt-0.5">카드를 클릭하면 하단 체크리스트에서 해당 대분류만 필터링해 볼 수 있습니다.</p>
-                </div>
+      <!-- 우측 유틸리티 버튼 -->
+      <div class="flex flex-wrap items-center gap-2">
+        <button onclick="openSyncModal()" id="syncStatusBtn" class="px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100 flex items-center gap-1.5 transition">
+          <span id="syncDot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+          <span id="syncText">클라우드 연결 [로컬]</span>
+        </button>
 
-                <div id="addCategoryBtnBox">
-                    <button type="button" onclick="openCategoryModal()" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs sm:text-sm font-medium text-slate-700 bg-white hover:bg-slate-50 border border-slate-300 rounded-lg shadow-2xs transition-colors cursor-pointer">
-                        <svg class="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"></path>
-                        </svg>
-                        대분류 추가
-                    </button>
-                </div>
-            </div>
+        <button onclick="toggleReportMode()" id="reportModeBtn" class="px-3 py-1.5 rounded-lg text-xs font-semibold border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 transition">
+          👁️ 보고용 뷰 전환
+        </button>
 
-            <div id="summaryCardsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                <!-- JS 동적 렌더링 -->
-            </div>
-        </section>
+        <button onclick="copyReportSummary()" class="hide-in-report px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700 transition shadow-sm">
+          📋 보고용 요약 복사
+        </button>
 
-        <hr class="border-slate-200">
-
-        <!-- 하단: 실무용 세부분류 투두리스트 -->
-        <section id="todoListSection" aria-labelledby="todo-section-title" class="space-y-5">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div>
-                    <div class="flex items-center gap-2">
-                        <span class="w-1.5 h-5 bg-blue-600 rounded-full"></span>
-                        <h2 id="todo-section-title" class="text-base sm:text-lg font-bold text-slate-900">세부분류 실행 체크리스트 및 실적 기록</h2>
-                    </div>
-                    <p class="text-xs sm:text-sm text-slate-500 mt-0.5">체크 시 완료일이 자동 기록되며 <strong>[실적 히스토리]</strong>에 영구 보존됩니다. 반복 업무는 [체크 초기화]로 재사용하세요.</p>
-                </div>
-
-                <div class="flex items-center gap-2">
-                    <label class="inline-flex items-center gap-2 text-xs sm:text-sm text-slate-600 bg-white px-3 py-1.5 rounded-lg border border-slate-200 cursor-pointer select-none">
-                        <input type="checkbox" id="hideCompletedCheckbox" onchange="toggleHideCompleted()" class="rounded border-slate-300 text-blue-600 focus:ring-blue-500">
-                        <span>완료 항목 숨기기</span>
-                    </label>
-                </div>
-            </div>
-
-            <!-- 대분류 필터 바 -->
-            <div id="workFilterTabs" class="flex items-center gap-1.5 overflow-x-auto pb-1">
-                <!-- JS 동적 렌더링 -->
-            </div>
-
-            <!-- 카테고리별 상세 투두 카드 -->
-            <div id="detailedCategoriesContainer" class="space-y-6">
-                <!-- JS 동적 렌더링 -->
-            </div>
-        </section>
-    </main>
-
-    <!-- ===================================================================== -->
-    <!-- TAB 2: 실적 히스토리 (영구 아카이브 & 퇴사용 추출)                      -->
-    <!-- ===================================================================== -->
-    <main id="viewHistory" class="hidden flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
-        <!-- 헤더 & 퇴사용 추출 버튼 -->
-        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-            <div>
-                <div class="flex items-center gap-2">
-                    <span class="w-1.5 h-5 bg-blue-600 rounded-full"></span>
-                    <h2 class="text-base sm:text-lg font-bold text-slate-900">누적 완료 실적 히스토리 (경력기술서 · 포트폴리오 아카이브)</h2>
-                </div>
-                <p class="text-xs sm:text-sm text-slate-500 mt-0.5">체크 완료된 모든 업무는 [체크 초기화]나 투두 삭제 후에도 이곳에 영구 보존됩니다.</p>
-            </div>
-
-            <div class="flex flex-wrap items-center gap-2">
-                <button type="button" onclick="copyResumeSummary()" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-lg transition-colors cursor-pointer">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
-                    </svg>
-                    경력기술서 요약 복사
-                </button>
-                <button type="button" onclick="exportHistoryCSV()" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg shadow-2xs transition-colors cursor-pointer">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
-                    </svg>
-                    퇴사용 CSV 다운로드
-                </button>
-            </div>
+        <div class="hide-in-report flex items-center gap-1 border-l border-slate-200 pl-2">
+          <button onclick="exportBackup()" class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-100 border border-slate-200" title="JSON 백업 다운로드">백업 저장</button>
+          <label class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-100 border border-slate-200 cursor-pointer" title="JSON 백업 불러오기">
+            불러오기
+            <input type="file" accept=".json" onchange="importBackup(event)" class="hidden" />
+          </label>
         </div>
+      </div>
+    </div>
 
-        <!-- 히스토리 통계 요약 바 -->
-        <div id="historyStatsBar" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            <!-- JS 동적 렌더링 -->
+    <!-- 메인 3단 네비게이션 탭 (항상 눈에 띄게 독립 배치) -->
+    <div class="bg-slate-50 border-t border-slate-200">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap gap-2">
+        <button onclick="switchTab('tasks')" id="tab-btn-tasks" class="tab-active px-4 py-2 rounded-lg text-sm font-bold border transition flex items-center gap-2">
+          <span>✅ 실제 업무</span>
+          <span id="badge-tasks" class="text-xs px-1.5 py-0.5 rounded-full bg-white/20">0</span>
+        </button>
+        <button onclick="switchTab('history')" id="tab-btn-history" class="tab-inactive px-4 py-2 rounded-lg text-sm font-bold border transition flex items-center gap-2">
+          <span>🗂️ 히스토리 (자유 수정)</span>
+          <span id="badge-history" class="text-xs px-1.5 py-0.5 rounded-full bg-slate-200 text-slate-700">0</span>
+        </button>
+        <button onclick="switchTab('accounts')" id="tab-btn-accounts" class="tab-inactive px-4 py-2 rounded-lg text-sm font-bold border transition flex items-center gap-2">
+          <span>🔐 담당자 및 아이디·비밀번호 관리</span>
+          <span id="badge-accounts" class="text-xs px-1.5 py-0.5 rounded-full bg-slate-200 text-slate-700">0</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 메인 콘텐츠 영역 -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6">
+
+    <!-- ========================================== -->
+    <!-- TAB 1: 실제 업무 (대분류 요약 + 투두리스트) -->
+    <!-- ========================================== -->
+    <section id="view-tasks" class="space-y-6">
+      <!-- 상단: 대표 보고용 대분류 요약 카드 -->
+      <div>
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+            <span>📌 담당 업무 대분류 요약</span>
+            <span class="text-xs font-normal text-slate-500">(카드를 클릭하면 아래 상세 업무가 필터링됩니다)</span>
+          </h2>
+          <div class="flex items-center gap-2">
+            <button onclick="filterByCategory('ALL')" id="showAllCatBtn" class="hidden text-xs font-semibold text-blue-600 hover:underline">전체 보기</button>
+            <button onclick="openCategoryModal()" class="hide-in-report px-3 py-1 rounded-md text-xs font-semibold bg-white border border-slate-300 text-slate-700 hover:bg-slate-50">+ 대분류 추가/편집</button>
+          </div>
         </div>
+        <div id="categoryCards" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3"></div>
+      </div>
 
-        <!-- 월별 / 대분류별 / 검색 필터 바 -->
-        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
-            <div class="flex flex-wrap items-center gap-2">
-                <select id="historyMonthFilter" onchange="renderHistoryView()" aria-label="완료 월 필터" class="px-3 py-2 text-xs sm:text-sm font-medium text-slate-700 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
-                    <option value="ALL">전체 기간 (월별)</option>
-                </select>
-
-                <select id="historyCategoryFilter" onchange="renderHistoryView()" aria-label="대분류 필터" class="px-3 py-2 text-xs sm:text-sm font-medium text-slate-700 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
-                    <option value="ALL">전체 대분류</option>
-                </select>
-            </div>
-
-            <div class="relative w-full md:w-80">
-                <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
-                </svg>
-                <input type="text" id="historySearchInput" oninput="renderHistoryView()" placeholder="완료 업무명, 실적 메모 키워드 검색..." class="w-full pl-9 pr-3 py-2 text-xs sm:text-sm bg-slate-50 focus:bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
-            </div>
-        </div>
-
-        <!-- 히스토리 레코드 리스트 -->
-        <div class="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
-            <div class="overflow-x-auto">
-                <table class="w-full text-left border-collapse">
-                    <thead>
-                        <tr class="bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-600 uppercase">
-                            <th class="py-3.5 px-4 whitespace-nowrap">수행 기간 (시작 → 완료)</th>
-                            <th class="py-3.5 px-4 whitespace-nowrap">대분류</th>
-                            <th class="py-3.5 px-4 whitespace-nowrap">주기</th>
-                            <th class="py-3.5 px-4">완료 업무 내용</th>
-                            <th class="py-3.5 px-4">실적 / 성과 메모</th>
-                            <th class="py-3.5 px-4 text-right whitespace-nowrap">관리</th>
-                        </tr>
-                    </thead>
-                    <tbody id="historyTableBody" class="divide-y divide-slate-100 text-xs sm:text-sm">
-                        <!-- JS 동적 렌더링 -->
-                    </tbody>
-                </table>
-            </div>
-        </div>
-    </main>
-
-    <!-- ===================================================================== -->
-    <!-- TAB 3: 계정 · 담당자 관리                                              -->
-    <!-- ===================================================================== -->
-    <main id="viewAccounts" class="hidden flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div>
-                <div class="flex items-center gap-2">
-                    <span class="w-1.5 h-5 bg-blue-600 rounded-full"></span>
-                    <h2 class="text-base sm:text-lg font-bold text-slate-900">업무용 계정 및 파트너 담당자 디렉토리</h2>
-                </div>
-                <p class="text-xs sm:text-sm text-slate-500 mt-0.5">비밀번호는 기본 마스킹(••••••••) 처리되며, 클릭 한 번으로 아이디·비밀번호·연락처를 복사할 수 있습니다.</p>
-            </div>
-
-            <button type="button" onclick="openAccountModal()" class="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg shadow-xs transition-colors cursor-pointer shrink-0">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"></path>
-                </svg>
-                새 계정 · 담당자 등록
+      <!-- 하단: 세부분류 투두리스트 -->
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-4 sm:p-5">
+        <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100">
+          <div>
+            <h3 class="text-base font-bold text-slate-800">실무 세부분류 체크리스트</h3>
+            <p class="text-xs text-slate-500 mt-0.5">체크 완료 시 [히스토리] 탭에 날짜·메모와 함께 영구 기록됩니다. 반복 업무는 초기화해도 히스토리가 남습니다.</p>
+          </div>
+          <div class="hide-in-report flex items-center gap-2">
+            <button onclick="resetCheckedTasks()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100 transition">
+              🔄 완료 체크 일괄 초기화 (반복용)
             </button>
+          </div>
         </div>
 
-        <!-- 카테고리 필터 & 검색 -->
-        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-            <div id="accountCategoryTabs" class="flex items-center gap-1.5 overflow-x-auto pb-1 lg:pb-0">
-                <!-- JS 동적 렌더링 -->
-            </div>
+        <!-- 새 할 일 추가 폼 -->
+        <form onsubmit="addTask(event)" class="hide-in-report mt-4 grid grid-cols-1 md:grid-cols-12 gap-2 bg-slate-50 p-3 rounded-lg border border-slate-200">
+          <select id="newTaskCat" class="md:col-span-3 px-2.5 py-2 rounded-lg border border-slate-300 text-xs font-medium bg-white focus:outline-none focus:border-blue-500"></select>
+          <select id="newTaskCycle" class="md:col-span-2 px-2.5 py-2 rounded-lg border border-slate-300 text-xs font-medium bg-white focus:outline-none focus:border-blue-500">
+            <option value="상시">[상시] 매일/수시</option>
+            <option value="주간">[주간] 매주 반복</option>
+            <option value="월간">[월간] 매월 반복</option>
+            <option value="프로젝트">[프로젝트] 임시/단발</option>
+          </select>
+          <input type="text" id="newTaskTitle" required placeholder="실행할 세부 업무 내용을 입력하세요" class="md:col-span-4 px-3 py-2 rounded-lg border border-slate-300 text-xs bg-white focus:outline-none focus:border-blue-500" />
+          <input type="date" id="newTaskStart" class="md:col-span-2 px-2.5 py-2 rounded-lg border border-slate-300 text-xs bg-white focus:outline-none focus:border-blue-500" title="시작일" />
+          <button type="submit" class="md:col-span-1 px-3 py-2 rounded-lg bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 transition">추가</button>
+        </form>
 
-            <div class="relative w-full lg:w-80">
-                <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
-                </svg>
-                <input type="text" id="accountSearchInput" oninput="handleAccountSearch(this.value)" placeholder="서비스명, 아이디, 담당자, 메모 검색..." class="w-full pl-9 pr-8 py-2 text-xs sm:text-sm bg-slate-50 focus:bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
-                <button type="button" id="clearAccountSearchBtn" onclick="clearAccountSearch()" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path>
-                    </svg>
-                </button>
-            </div>
-        </div>
+        <!-- 투두 리스트 컨테이너 -->
+        <div id="taskListContainer" class="mt-4 space-y-5"></div>
+      </div>
+    </section>
 
-        <!-- 계정 카드 그리드 -->
-        <div id="accountsGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-            <!-- JS 동적 렌더링 -->
-        </div>
-    </main>
-
-    <!-- 푸터 -->
-    <footer class="bg-white border-t border-slate-200 mt-12">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-400">
-            <p id="footerStorageInfo">로컬 브라우저에 자동 저장되며, [클라우드 동기화] 연결 시 모든 기기에서 실시간 동기화됩니다.</p>
-            <button type="button" id="resetSampleBtn" onclick="openResetSampleModal()" class="text-slate-400 hover:text-red-500 underline underline-offset-2 transition-colors cursor-pointer">
-                초기 샘플 데이터로 복원
+    <!-- ========================================== -->
+    <!-- TAB 2: 히스토리 (자유 수정 및 경력기술서)   -->
+    <!-- ========================================== -->
+    <section id="view-history" class="hidden space-y-5">
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-4 sm:p-5">
+        <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100">
+          <div>
+            <h2 class="text-base font-bold text-slate-800">🗂️ 누적 업무 실적 히스토리 (자유 수정 가능)</h2>
+            <p class="text-xs text-slate-500 mt-0.5">완료 체크된 업무가 자동 기록되며, 직접 추가하거나 제목·날짜·성과 수치를 자유롭게 수정할 수 있습니다.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button onclick="openHistoryModal()" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-blue-600 text-white hover:bg-blue-700 transition shadow-sm">
+              + 실적 직접 추가
             </button>
+            <button onclick="copyCareerSummary()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 transition">
+              📄 경력기술서 요약 복사
+            </button>
+            <button onclick="exportHistoryCSV()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition">
+              📥 퇴사용 CSV(엑셀) 다운로드
+            </button>
+          </div>
         </div>
-    </footer>
 
-    <!-- ===================================================================== -->
-    <!-- 모달 1: Firebase 클라우드 동기화 설정 모달                             -->
-    <!-- ===================================================================== -->
-    <div id="cloudModal" class="fixed inset-0 z-50 hidden bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-        <div class="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-lg w-full p-6 space-y-4 my-8">
-            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-                <div class="flex items-center gap-2">
-                    <span class="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z"></path>
-                        </svg>
-                    </span>
-                    <div>
-                        <h3 class="text-base sm:text-lg font-bold text-slate-900">Firebase 클라우드 실시간 동기화</h3>
-                        <p class="text-[11px] text-slate-500">어떤 기기에서 접속해도 동일한 비밀번호로 내 데이터를 불러옵니다.</p>
-                    </div>
-                </div>
-                <button type="button" onclick="closeCloudModal()" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg cursor-pointer">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path>
-                    </svg>
-                </button>
-            </div>
-
-            <form id="cloudForm" onsubmit="saveCloudSettings(event)" class="space-y-4">
-                <div>
-                    <label for="firebaseConfigInput" class="block text-xs font-bold text-slate-700 mb-1">
-                        1. Firebase 연결 설정값 (<code class="text-blue-600">firebaseConfig</code> 객체) <span class="text-red-500">*</span>
-                    </label>
-                    <textarea id="firebaseConfigInput" rows="6" required placeholder='{
-  apiKey: "AIzaSy...",
-  authDomain: "work-dashboard.firebaseapp.com",
-  projectId: "work-dashboard",
-  storageBucket: "work-dashboard.firebasestorage.app",
-  messagingSenderId: "123456789",
-  appId: "1:123456789:web:abcdef"
-}' class="w-full px-3 py-2 text-xs font-mono bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
-                    <p class="text-[11px] text-slate-400 mt-1">※ Firebase 프로젝트 설정에서 복사한 중괄호 <code class="bg-slate-100 px-1 rounded">{ ... }</code> 전체를 그대로 붙여넣으세요.</p>
-                </div>
-
-                <div>
-                    <label for="syncKeyInput" class="block text-xs font-bold text-slate-700 mb-1">
-                        2. 나만의 동기화 비밀번호 (8글자 이상) <span class="text-red-500">*</span>
-                    </label>
-                    <input type="text" id="syncKeyInput" minlength="8" required placeholder="예: mywork2026!#secret (영문/숫자/특수문자 조합 8자 이상)" class="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
-                    <p class="text-[11px] text-slate-500 mt-1">※ 타인이 유추할 수 없는 8자 이상 암호를 입력하세요. 다른 PC/폰에서도 이 암호를 입력하면 동기화됩니다.</p>
-                </div>
-
-                <div class="bg-blue-50/70 border border-blue-100 rounded-lg p-3 text-xs text-slate-600 space-y-1">
-                    <p class="font-semibold text-blue-800">💡 처음 연결할 때 데이터 병합 안내</p>
-                    <p>클라우드에 이미 저장된 데이터가 있으면 자동으로 불러오며, 클라우드가 비어있다면 현재 화면에 작성된 데이터를 클라우드로 최초 업로드합니다.</p>
-                </div>
-
-                <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
-                    <button type="button" id="disconnectCloudBtn" onclick="disconnectCloud()" class="hidden px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 border border-red-200 rounded-lg transition-colors cursor-pointer">
-                        클라우드 연결 해제 (로컬 전환)
-                    </button>
-                    <div class="flex items-center gap-2 ml-auto">
-                        <button type="button" onclick="closeCloudModal()" class="px-4 py-2 text-xs sm:text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer">취소</button>
-                        <button type="submit" class="px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg shadow-xs transition-colors cursor-pointer">연결 및 동기화 시작</button>
-                    </div>
-                </div>
-            </form>
+        <!-- 히스토리 필터 -->
+        <div class="mt-4 flex flex-wrap items-center gap-2">
+          <select id="historyFilterCat" onchange="renderHistory()" class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs bg-white">
+            <option value="ALL">전체 대분류</option>
+          </select>
+          <input type="month" id="historyFilterMonth" onchange="renderHistory()" class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs bg-white" />
+          <input type="text" id="historySearch" oninput="renderHistory()" placeholder="업무명 또는 실적 메모 검색..." class="flex-1 min-w-[180px] px-3 py-1.5 rounded-lg border border-slate-300 text-xs bg-white" />
+          <button onclick="resetHistoryFilters()" class="px-2.5 py-1.5 rounded-lg text-xs text-slate-500 hover:bg-slate-100 border border-slate-200">필터 초기화</button>
         </div>
+
+        <!-- 히스토리 테이블 -->
+        <div class="mt-4 overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-50 border-y border-slate-200 text-xs font-bold text-slate-600">
+                <th class="py-2.5 px-3 w-36">기간 (시작 → 완료)</th>
+                <th class="py-2.5 px-3 w-40">대분류</th>
+                <th class="py-2.5 px-3 w-20">구분</th>
+                <th class="py-2.5 px-3">수행 업무 내용</th>
+                <th class="py-2.5 px-3 w-56">성과 · 수치 메모</th>
+                <th class="py-2.5 px-3 w-24 text-center">관리</th>
+              </tr>
+            </thead>
+            <tbody id="historyTableBody" class="divide-y divide-slate-100 text-xs"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- TAB 3: 담당자 및 아이디·비밀번호 관리       -->
+    <!-- ========================================== -->
+    <section id="view-accounts" class="hidden space-y-5">
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-4 sm:p-5">
+        <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100">
+          <div>
+            <h2 class="text-base font-bold text-slate-800">🔐 담당자 및 아이디 · 비밀번호 통합 관리</h2>
+            <p class="text-xs text-slate-500 mt-0.5">비밀번호는 기본 마스킹 처리되며, 클릭 한 번으로 아이디·비밀번호·연락처를 클립보드에 복사할 수 있습니다.</p>
+          </div>
+          <button onclick="openAccountModal()" class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-blue-600 text-white hover:bg-blue-700 transition shadow-sm">
+            + 새 계정 · 담당자 등록
+          </button>
+        </div>
+
+        <!-- 검색 및 카테고리 필터 -->
+        <div class="mt-4 flex flex-wrap items-center gap-2">
+          <select id="accountFilterCat" onchange="renderAccounts()" class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs bg-white">
+            <option value="ALL">전체 분류</option>
+            <option value="광고·마케팅">광고·마케팅</option>
+            <option value="파트너사 포털">파트너사 포털</option>
+            <option value="이커머스·채널">이커머스·채널</option>
+            <option value="사내·기타">사내·기타</option>
+          </select>
+          <input type="text" id="accountSearch" oninput="renderAccounts()" placeholder="서비스명, 아이디, 담당자 이름, 연락처, 메모 검색..." class="flex-1 min-w-[200px] px-3 py-1.5 rounded-lg border border-slate-300 text-xs bg-white" />
+        </div>
+
+        <!-- 계정 카드 리스트 -->
+        <div id="accountGrid" class="mt-4 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ========================================== -->
+  <!-- MODALS (히스토리 수정 / 계정 추가 / 클라우드) -->
+  <!-- ========================================== -->
+
+  <!-- 1. 히스토리 추가/수정 모달 -->
+  <div id="historyModal" class="hidden fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl max-w-lg w-full p-5 shadow-xl space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <h3 id="historyModalTitle" class="text-base font-bold text-slate-800">실적 히스토리 수정</h3>
+        <button onclick="closeModal('historyModal')" class="text-slate-400 hover:text-slate-600 text-lg">✕</button>
+      </div>
+      <form onsubmit="saveHistoryItem(event)" class="space-y-3 text-xs">
+        <input type="hidden" id="editHistId" />
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">대분류</label>
+            <select id="editHistCat" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white"></select>
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">업무 구분</label>
+            <select id="editHistCycle" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white">
+              <option value="상시">상시</option>
+              <option value="주간">주간</option>
+              <option value="월간">월간</option>
+              <option value="프로젝트">프로젝트</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">시작일</label>
+            <input type="date" id="editHistStart" required class="w-full px-3 py-2 rounded-lg border border-slate-300" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">완료일</label>
+            <input type="date" id="editHistEnd" required class="w-full px-3 py-2 rounded-lg border border-slate-300" />
+          </div>
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">수행 업무 내용</label>
+          <input type="text" id="editHistTitle" required placeholder="예: 기업 블로그 정기 포스팅 발행" class="w-full px-3 py-2 rounded-lg border border-slate-300" />
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">성과 · 수치 메모 (이력서/보고 활용)</label>
+          <textarea id="editHistMemo" rows="2" placeholder="예: 누적 245호 발행 완료, 유입 키워드 상위 노출 달성" class="w-full px-3 py-2 rounded-lg border border-slate-300"></textarea>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('historyModal')" class="px-4 py-2 rounded-lg border border-slate-300 text-slate-600 hover:bg-slate-50">취소</button>
+          <button type="submit" class="px-4 py-2 rounded-lg bg-blue-600 text-white font-bold hover:bg-blue-700">저장하기</button>
+        </div>
+      </form>
     </div>
+  </div>
 
-    <!-- ===================================================================== -->
-    <!-- 모달 2: 대분류 추가/수정 모달                                            -->
-    <!-- ===================================================================== -->
-    <div id="categoryModal" class="fixed inset-0 z-50 hidden bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
-        <div class="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-md w-full p-6 space-y-4">
-            <div class="flex items-center justify-between">
-                <h3 id="categoryModalTitle" class="text-lg font-bold text-slate-900">새 대분류 추가</h3>
-                <button type="button" onclick="closeCategoryModal()" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg cursor-pointer">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path>
-                    </svg>
-                </button>
-            </div>
-            <form id="categoryForm" onsubmit="saveCategory(event)" class="space-y-4">
-                <input type="hidden" id="editCategoryId">
-                <div>
-                    <label for="categoryNameInput" class="block text-xs font-semibold text-slate-700 mb-1">대분류명 <span class="text-red-500">*</span></label>
-                    <input type="text" id="categoryNameInput" required placeholder="예: 디지털 광고 및 유입 관리" class="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
-                </div>
-                <div>
-                    <label for="categoryRoleInput" class="block text-xs font-semibold text-slate-700 mb-1">핵심 역할 요약 (보고용 카드 표기) <span class="text-red-500">*</span></label>
-                    <textarea id="categoryRoleInput" rows="2" required placeholder="예: 검색광고(파워링크/구글), GFA 운영, 키워드/단가 최적화" class="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
-                </div>
-                <div class="flex items-center justify-end gap-2 pt-2">
-                    <button type="button" onclick="closeCategoryModal()" class="px-4 py-2 text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer">취소</button>
-                    <button type="submit" class="px-4 py-2 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg shadow-xs transition-colors cursor-pointer">저장하기</button>
-                </div>
-            </form>
+  <!-- 2. 계정 및 담당자 추가/수정 모달 -->
+  <div id="accountModal" class="hidden fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl max-w-lg w-full p-5 shadow-xl space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <h3 id="accountModalTitle" class="text-base font-bold text-slate-800">새 계정 · 담당자 등록</h3>
+        <button onclick="closeModal('accountModal')" class="text-slate-400 hover:text-slate-600 text-lg">✕</button>
+      </div>
+      <form onsubmit="saveAccountItem(event)" class="space-y-3 text-xs">
+        <input type="hidden" id="editAccId" />
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">분류</label>
+            <select id="editAccCat" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white">
+              <option value="광고·마케팅">광고·마케팅</option>
+              <option value="파트너사 포털">파트너사 포털</option>
+              <option value="이커머스·채널">이커머스·채널</option>
+              <option value="사내·기타">사내·기타</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">서비스 / 파트너사명 *</label>
+            <input type="text" id="editAccService" required placeholder="예: Adobe 파트너 포털" class="w-full px-3 py-2 rounded-lg border border-slate-300" />
+          </div>
         </div>
-    </div>
-
-    <!-- ===================================================================== -->
-    <!-- 모달 3: 계정 · 담당자 추가/수정 모달                                     -->
-    <!-- ===================================================================== -->
-    <div id="accountModal" class="fixed inset-0 z-50 hidden bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-        <div class="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-lg w-full p-6 space-y-4 my-8">
-            <div class="flex items-center justify-between">
-                <h3 id="accountModalTitle" class="text-lg font-bold text-slate-900">새 계정 · 담당자 등록</h3>
-                <button type="button" onclick="closeAccountModal()" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg cursor-pointer">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path>
-                    </svg>
-                </button>
-            </div>
-            <form id="accountForm" onsubmit="saveAccount(event)" class="space-y-3.5">
-                <input type="hidden" id="editAccountId">
-
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                        <label for="accCategoryInput" class="block text-xs font-semibold text-slate-700 mb-1">분류 <span class="text-red-500">*</span></label>
-                        <select id="accCategoryInput" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white">
-                            <option value="광고·마케팅">광고·마케팅</option>
-                            <option value="파트너사 포털">파트너사 포털</option>
-                            <option value="이커머스·채널">이커머스·채널</option>
-                            <option value="기타·사내">기타·사내</option>
-                        </select>
-                    </div>
-                    <div>
-                        <label for="accServiceInput" class="block text-xs font-semibold text-slate-700 mb-1">서비스 / 파트너사명 <span class="text-red-500">*</span></label>
-                        <input type="text" id="accServiceInput" required placeholder="예: 네이버 검색광고" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
-                    </div>
-                </div>
-
-                <div>
-                    <label for="accUrlInput" class="block text-xs font-semibold text-slate-700 mb-1">접속 URL (선택)</label>
-                    <input type="url" id="accUrlInput" placeholder="https://searchad.naver.com" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
-                </div>
-
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                        <label for="accLoginIdInput" class="block text-xs font-semibold text-slate-700 mb-1">계정 아이디</label>
-                        <input type="text" id="accLoginIdInput" placeholder="아이디 또는 이메일" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
-                    </div>
-                    <div>
-                        <label for="accPasswordInput" class="block text-xs font-semibold text-slate-700 mb-1">비밀번호</label>
-                        <input type="text" id="accPasswordInput" placeholder="비밀번호 입력" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
-                    </div>
-                </div>
-
-                <hr class="border-slate-100">
-
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                        <label for="accManagerNameInput" class="block text-xs font-semibold text-slate-700 mb-1">담당자 이름 / 직급</label>
-                        <input type="text" id="accManagerNameInput" placeholder="예: 김민수 매니저" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
-                    </div>
-                    <div>
-                        <label for="accManagerContactInput" class="block text-xs font-semibold text-slate-700 mb-1">담당자 연락처 (이메일/전화)</label>
-                        <input type="text" id="accManagerContactInput" placeholder="010-1234-5678 / email@co.kr" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
-                    </div>
-                </div>
-
-                <div>
-                    <label for="accMemoInput" class="block text-xs font-semibold text-slate-700 mb-1">특이사항 / 2차 인증 메모</label>
-                    <textarea id="accMemoInput" rows="2" placeholder="예: 공용 법인폰 OTP 인증 필요, 매월 5일 세금계산서 발행" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
-                </div>
-
-                <div class="flex items-center justify-end gap-2 pt-2">
-                    <button type="button" onclick="closeAccountModal()" class="px-4 py-2 text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer">취소</button>
-                    <button type="submit" class="px-4 py-2 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg shadow-xs transition-colors cursor-pointer">저장하기</button>
-                </div>
-            </form>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">접속 URL (선택)</label>
+          <input type="url" id="editAccUrl" placeholder="https://..." class="w-full px-3 py-2 rounded-lg border border-slate-300" />
         </div>
-    </div>
-
-    <!-- ===================================================================== -->
-    <!-- 모달 4: 웹앱(PWA) 설치 및 독립 실행 안내 모달                           -->
-    <!-- ===================================================================== -->
-    <div id="appGuideModal" class="fixed inset-0 z-50 hidden bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-        <div class="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-lg w-full p-6 space-y-4 my-8">
-            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-                <h3 class="text-base sm:text-lg font-bold text-slate-900">웹앱 설치 및 독립 창 실행 안내</h3>
-                <button type="button" onclick="closeAppGuideModal()" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg cursor-pointer">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path>
-                    </svg>
-                </button>
-            </div>
-            <div class="space-y-3 text-xs sm:text-sm text-slate-600 leading-relaxed">
-                <div class="p-3.5 rounded-xl bg-blue-50/70 border border-blue-200 space-y-1.5">
-                    <p class="font-bold text-slate-900">1. 인터넷 배포 후 앱으로 설치 (PC & 스마트폰)</p>
-                    <p>파일 이름을 <code class="bg-white px-1 py-0.5 rounded border border-slate-200">index.html</code>로 바꾼 뒤 <strong>Netlify Drop</strong> 등에 배포해 접속하면, 브라우저 주소창 우측의 <strong>[앱 설치]</strong> 아이콘 또는 모바일 <strong>[홈 화면에 추가]</strong>를 통해 일반 앱처럼 설치됩니다.</p>
-                </div>
-                <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
-                    <p class="font-bold text-slate-900">2. 내 PC 로컬에서 바로 프로그램처럼 실행 (Windows)</p>
-                    <p>로컬 폴더에 저장된 HTML 파일을 주소창 없는 앱 창으로 바로 실행하는 런처(.bat)를 내려받을 수 있습니다.</p>
-                    <div class="flex flex-wrap gap-2 pt-1">
-                        <button type="button" onclick="downloadWindowsLauncher('msedge')" class="px-3 py-1.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg cursor-pointer">Edge용 실행기(.bat)</button>
-                        <button type="button" onclick="downloadWindowsLauncher('chrome')" class="px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-100 border border-slate-300 rounded-lg cursor-pointer">Chrome용 실행기(.bat)</button>
-                    </div>
-                </div>
-            </div>
-            <div class="flex justify-end pt-1">
-                <button type="button" onclick="closeAppGuideModal()" class="px-4 py-2 text-sm font-semibold text-white bg-slate-800 hover:bg-slate-900 rounded-lg cursor-pointer">닫기</button>
-            </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">아이디 (ID / 이메일)</label>
+            <input type="text" id="editAccUser" placeholder="marketing@company.co.kr" class="w-full px-3 py-2 rounded-lg border border-slate-300" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">비밀번호</label>
+            <input type="text" id="editAccPass" placeholder="비밀번호 입력" class="w-full px-3 py-2 rounded-lg border border-slate-300" />
+          </div>
         </div>
-    </div>
-
-    <!-- ===================================================================== -->
-    <!-- 모달 5: 공통 확인 모달                                                  -->
-    <!-- ===================================================================== -->
-    <div id="confirmModal" class="fixed inset-0 z-50 hidden bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
-        <div class="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-sm w-full p-6 space-y-4">
-            <h3 id="confirmModalTitle" class="text-base font-bold text-slate-900">확인</h3>
-            <p id="confirmModalMessage" class="text-sm text-slate-600 leading-relaxed"></p>
-            <div class="flex items-center justify-end gap-2 pt-2">
-                <button type="button" onclick="closeConfirmModal()" class="px-4 py-2 text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer">취소</button>
-                <button type="button" id="confirmModalActionBtn" class="px-4 py-2 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg shadow-xs transition-colors cursor-pointer">확인</button>
+        <div class="border-t border-slate-100 pt-2">
+          <p class="font-bold text-slate-700 mb-2">담당자 정보 (선택)</p>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block font-semibold text-slate-600 mb-1">담당자 성함 / 직급</label>
+              <input type="text" id="editAccManager" placeholder="예: 김OO 매니저" class="w-full px-3 py-2 rounded-lg border border-slate-300" />
             </div>
+            <div>
+              <label class="block font-semibold text-slate-600 mb-1">연락처 (전화 / 이메일)</label>
+              <input type="text" id="editAccContact" placeholder="010-0000-0000 / 메일" class="w-full px-3 py-2 rounded-lg border border-slate-300" />
+            </div>
+          </div>
         </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">비고 / 특이사항 메모</label>
+          <textarea id="editAccMemo" rows="2" placeholder="예: 2차 인증 번호 담당자 수신 필요, MDF 정산 담당" class="w-full px-3 py-2 rounded-lg border border-slate-300"></textarea>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('accountModal')" class="px-4 py-2 rounded-lg border border-slate-300 text-slate-600 hover:bg-slate-50">취소</button>
+          <button type="submit" class="px-4 py-2 rounded-lg bg-blue-600 text-white font-bold hover:bg-blue-700">저장하기</button>
+        </div>
+      </form>
     </div>
+  </div>
 
-    <!-- 토스트 알림 컨테이너 -->
-    <div id="toastContainer" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 pointer-events-none"></div>
+  <!-- 3. 대분류 관리 모달 -->
+  <div id="categoryModal" class="hidden fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl max-w-lg w-full p-5 shadow-xl space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <h3 class="text-base font-bold text-slate-800">담당 업무 대분류 편집</h3>
+        <button onclick="closeModal('categoryModal')" class="text-slate-400 hover:text-slate-600 text-lg">✕</button>
+      </div>
+      <div id="categoryEditList" class="space-y-3 text-xs"></div>
+      <div class="border-t border-slate-100 pt-3">
+        <p class="font-bold text-slate-700 text-xs mb-2">+ 새 대분류 추가</p>
+        <div class="flex gap-2">
+          <input type="text" id="newCatName" placeholder="대분류명" class="w-1/3 px-2.5 py-1.5 rounded border border-slate-300 text-xs" />
+          <input type="text" id="newCatDesc" placeholder="한 줄 핵심 역할 설명" class="flex-1 px-2.5 py-1.5 rounded border border-slate-300 text-xs" />
+          <button onclick="addCategory()" class="px-3 py-1.5 rounded bg-blue-600 text-white text-xs font-bold">추가</button>
+        </div>
+      </div>
+      <div class="flex justify-end pt-2">
+        <button onclick="closeModal('categoryModal')" class="px-4 py-1.5 rounded-lg bg-slate-800 text-white text-xs font-bold">닫기</button>
+      </div>
+    </div>
+  </div>
 
-    <!-- ===================================================================== -->
-    <!-- 애플리케이션 핵심 로직 (로컬 + Firebase 실시간 양방향 동기화)            -->
-    <!-- ===================================================================== -->
-    <script>
-        // ---------------------------------------------------------------------
-        // 1. 유틸리티 및 날짜 헬퍼
-        // ---------------------------------------------------------------------
-        function getTodayStr() {
-            const d = new Date();
-            const yyyy = d.getFullYear();
-            const mm = String(d.getMonth() + 1).padStart(2, '0');
-            const dd = String(d.getDate()).padStart(2, '0');
-            return `${yyyy}-${mm}-${dd}`;
+  <!-- 4. 클라우드(Firebase) 동기화 설정 모달 -->
+  <div id="syncModal" class="hidden fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl max-w-lg w-full p-5 shadow-xl space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <h3 class="text-base font-bold text-slate-800">☁️ Firebase 클라우드 동기화 설정</h3>
+        <button onclick="closeModal('syncModal')" class="text-slate-400 hover:text-slate-600 text-lg">✕</button>
+      </div>
+      <div class="space-y-3 text-xs">
+        <p class="text-slate-600 leading-relaxed">Firebase 프로젝트 설정의 <code class="bg-slate-100 px-1 rounded">firebaseConfig</code> 객체(`{ apiKey: ... }`)와 본인만 아는 8글자 이상 비밀번호를 입력하면 PC·모바일 어디서든 실시간 동기화됩니다.</p>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">1. firebaseConfig JSON 또는 객체 붙여넣기</label>
+          <textarea id="firebaseConfigInput" rows="5" placeholder='{&#10;  "apiKey": "...",&#10;  "authDomain": "...",&#10;  "projectId": "..."&#10;}' class="w-full px-3 py-2 rounded-lg border border-slate-300 font-mono text-[11px]"></textarea>
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">2. 나만의 동기화 비밀번호 (8자 이상 필수)</label>
+          <input type="password" id="syncPasswordInput" placeholder="예: mywork2026!secret" class="w-full px-3 py-2 rounded-lg border border-slate-300" />
+        </div>
+        <div class="flex items-center justify-between pt-2">
+          <button type="button" onclick="disconnectCloud()" class="px-3 py-2 rounded-lg text-rose-600 hover:bg-rose-50 font-semibold">연결 해제(로컬 전환)</button>
+          <div class="flex gap-2">
+            <button type="button" onclick="closeModal('syncModal')" class="px-4 py-2 rounded-lg border border-slate-300 text-slate-600">취소</button>
+            <button type="button" onclick="connectCloud()" class="px-4 py-2 rounded-lg bg-blue-600 text-white font-bold hover:bg-blue-700">연결 및 동기화</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 토스트 알림 -->
+  <div id="toast" class="fixed bottom-5 right-5 bg-slate-900 text-white text-xs font-medium px-4 py-2.5 rounded-lg shadow-lg opacity-0 pointer-events-none transition-opacity duration-200 z-50"></div>
+
+  <script>
+    const TODAY = new Date().toISOString().slice(0, 10);
+
+    // 기본 데이터 구조
+    const DEFAULT_DATA = {
+      categories: [
+        { id: 'cat1', name: '디지털 광고 및 유입 관리', desc: '검색광고(파워링크/구글), GFA 운영 및 키워드·단가 최적화' },
+        { id: 'cat2', name: '콘텐츠 및 채널 운영', desc: '기업 블로그 정기 발행, 뉴스레터·EDM 제작 및 발송' },
+        { id: 'cat3', name: '이커머스(스토어) 운영', desc: '네이버 스마트스토어 상품 관리, 주간 경쟁사 가격 모니터링' },
+        { id: 'cat4', name: '세미나·이벤트 및 제작물', desc: '온/오프라인 세미나 기획·운영, 홍보물·판촉물 디자인' },
+        { id: 'cat5', name: '파트너사 캠페인 및 리드 관리', desc: '제조사별 MDF 캠페인 집행, 인바운드 문의 응대 및 갱신 관리' }
+      ],
+      tasks: [
+        { id: 't1', catId: 'cat1', cycle: '주간', title: '네이버 파워링크 주요 키워드 입찰가 및 순위 점검', startDate: TODAY, endDate: '', done: false, memo: '' },
+        { id: 't2', catId: 'cat2', cycle: '주간', title: '기업 공식 블로그 정기 포스팅 작성 및 발행', startDate: TODAY, endDate: '', done: false, memo: '' },
+        { id: 't3', catId: 'cat2', cycle: '월간', title: '월간 정기 뉴스레터 디자인 및 대량 발송', startDate: TODAY, endDate: '', done: false, memo: '' },
+        { id: 't4', catId: 'cat3', cycle: '주간', title: '스마트스토어 주력 상품 경쟁사 단가 모니터링', startDate: TODAY, endDate: '', done: false, memo: '' },
+        { id: 't5', catId: 'cat5', cycle: '상시', title: '홈페이지 인바운드 견적 문의 영업팀 배정 및 응대', startDate: TODAY, endDate: '', done: false, memo: '' }
+      ],
+      history: [],
+      accounts: []
+    };
+
+    let appData = JSON.parse(localStorage.getItem('workDashboardData_v3')) || JSON.parse(JSON.stringify(DEFAULT_DATA));
+    let selectedCategoryFilter = 'ALL';
+    let db = null;
+    let unsubscribeSnapshot = null;
+
+    // 초기화 실행
+    window.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('newTaskStart').value = TODAY;
+      renderAll();
+      autoConnectSavedCloud();
+    });
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.remove('opacity-0');
+      setTimeout(() => t.classList.add('opacity-0'), 2400);
+    }
+
+    // 데이터 저장 (로컬 + 클라우드)
+    async function saveData(skipCloud = false) {
+      localStorage.setItem('workDashboardData_v3', JSON.stringify(appData));
+      updateBadges();
+      if (!skipCloud && db) {
+        const syncKey = localStorage.getItem('workSyncKey');
+        if (syncKey && syncKey.length >= 8) {
+          try {
+            await db.collection('work_dashboards').doc(syncKey).set({
+              payload: JSON.stringify(appData),
+              updatedAt: new Date().toISOString()
+            });
+          } catch (e) {
+            console.error('Cloud save error:', e);
+          }
+        }
+      }
+    }
+
+    function updateBadges() {
+      document.getElementById('badge-tasks').textContent = appData.tasks.filter(t => !t.done).length;
+      document.getElementById('badge-history').textContent = appData.history.length;
+      document.getElementById('badge-accounts').textContent = appData.accounts.length;
+    }
+
+    // 탭 전환
+    function switchTab(tabName) {
+      ['tasks', 'history', 'accounts'].forEach(name => {
+        document.getElementById(`view-${name}`).classList.toggle('hidden', name !== tabName);
+        const btn = document.getElementById(`tab-btn-${name}`);
+        if (name === tabName) {
+          btn.classList.remove('tab-inactive');
+          btn.classList.add('tab-active');
+        } else {
+          btn.classList.remove('tab-active');
+          btn.classList.add('tab-inactive');
+        }
+      });
+      if (tabName === 'history') renderHistory();
+      if (tabName === 'accounts') renderAccounts();
+    }
+
+    function renderAll() {
+      populateCategorySelects();
+      renderCategoryCards();
+      renderTasks();
+      renderHistory();
+      renderAccounts();
+      updateBadges();
+    }
+
+    function populateCategorySelects() {
+      const selects = ['newTaskCat', 'historyFilterCat', 'editHistCat'];
+      selects.forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const prev = el.value;
+        el.innerHTML = id === 'historyFilterCat' ? '<option value="ALL">전체 대분류</option>' : '';
+        appData.categories.forEach(c => {
+          const opt = document.createElement('option');
+          opt.value = c.id;
+          opt.textContent = c.name;
+          el.appendChild(opt);
+        });
+        if (prev) el.value = prev;
+      });
+    }
+
+    // ==========================================
+    // TAB 1: 대분류 카드 & 투두리스트 로직
+    // ==========================================
+    function renderCategoryCards() {
+      const container = document.getElementById('categoryCards');
+      container.innerHTML = '';
+      appData.categories.forEach(cat => {
+        const catTasks = appData.tasks.filter(t => t.catId === cat.id);
+        const doneCount = catTasks.filter(t => t.done).length;
+        const pct = catTasks.length ? Math.round((doneCount / catTasks.length) * 100) : 0;
+        const isSelected = selectedCategoryFilter === cat.id;
+
+        const card = document.createElement('div');
+        card.onclick = () => filterByCategory(isSelected ? 'ALL' : cat.id);
+        card.className = `cursor-pointer rounded-xl p-3.5 border transition flex flex-col justify-between ${
+          isSelected ? 'bg-blue-50 border-blue-500 ring-2 ring-blue-200' : 'bg-white border-slate-200 hover:border-blue-300 shadow-sm'
+        }`;
+        card.innerHTML = `
+          <div>
+            <div class="flex items-start justify-between gap-1">
+              <h4 class="text-xs font-bold text-slate-900 leading-snug">${escapeHtml(cat.name)}</h4>
+              <span class="text-[11px] font-bold px-1.5 py-0.5 rounded bg-blue-100 text-blue-700 shrink-0">${pct}%</span>
+            </div>
+            <p class="text-[11px] text-slate-500 mt-1.5 line-clamp-2 leading-relaxed">${escapeHtml(cat.desc)}</p>
+          </div>
+          <div class="mt-3">
+            <div class="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden">
+              <div class="bg-blue-600 h-full transition-all" style="width: ${pct}%"></div>
+            </div>
+            <div class="flex justify-between text-[10px] text-slate-400 mt-1">
+              <span>완료 ${doneCount} / 전체 ${catTasks.length}</span>
+            </div>
+          </div>
+        `;
+        container.appendChild(card);
+      });
+      document.getElementById('showAllCatBtn').classList.toggle('hidden', selectedCategoryFilter === 'ALL');
+    }
+
+    function filterByCategory(catId) {
+      selectedCategoryFilter = catId;
+      renderCategoryCards();
+      renderTasks();
+    }
+
+    function renderTasks() {
+      const container = document.getElementById('taskListContainer');
+      container.innerHTML = '';
+
+      const targetCats = selectedCategoryFilter === 'ALL'
+        ? appData.categories
+        : appData.categories.filter(c => c.id === selectedCategoryFilter);
+
+      targetCats.forEach(cat => {
+        const items = appData.tasks.filter(t => t.catId === cat.id);
+        const sorted = [...items.filter(i => !i.done), ...items.filter(i => i.done)];
+
+        const group = document.createElement('div');
+        group.className = 'border border-slate-200 rounded-lg overflow-hidden';
+        group.innerHTML = `
+          <div class="bg-slate-50 px-3.5 py-2 border-b border-slate-200 flex items-center justify-between">
+            <span class="text-xs font-bold text-slate-800">${escapeHtml(cat.name)}</span>
+            <span class="text-[11px] text-slate-500">${items.filter(i => i.done).length}/${items.length} 완료</span>
+          </div>
+          <div class="divide-y divide-slate-100" id="task-group-${cat.id}"></div>
+        `;
+        container.appendChild(group);
+
+        const listEl = group.querySelector(`#task-group-${cat.id}`);
+        if (sorted.length === 0) {
+          listEl.innerHTML = `<div class="p-3 text-xs text-slate-400 text-center">등록된 세부 업무가 없습니다.</div>`;
+          return;
         }
 
-        function escapeHtml(str) {
-            if (str === null || str === undefined) return '';
-            return String(str)
-                .replace(/&/g, '&amp;')
-                .replace(/</g, '&lt;')
-                .replace(/>/g, '&gt;')
-                .replace(/"/g, '&quot;')
-                .replace(/'/g, '&#039;');
+        sorted.forEach(task => {
+          const cycleBadge = {
+            '상시': 'bg-slate-100 text-slate-600',
+            '주간': 'bg-blue-50 text-blue-600',
+            '월간': 'bg-indigo-50 text-indigo-600',
+            '프로젝트': 'bg-amber-50 text-amber-700'
+          }[task.cycle] || 'bg-slate-100 text-slate-600';
+
+          const row = document.createElement('div');
+          row.className = `p-3 flex flex-wrap items-center gap-2.5 transition ${task.done ? 'bg-slate-50/70' : 'bg-white hover:bg-slate-50/40'}`;
+          row.innerHTML = `
+            <input type="checkbox" ${task.done ? 'checked' : ''} onchange="toggleTask('${task.id}')" class="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer" />
+            <span class="text-[11px] font-semibold px-2 py-0.5 rounded ${cycleBadge} shrink-0">${escapeHtml(task.cycle)}</span>
+            <div class="flex-1 min-w-[200px]">
+              <span class="text-xs font-medium ${task.done ? 'line-through text-slate-400' : 'text-slate-800'}">${escapeHtml(task.title)}</span>
+              <div class="text-[10px] text-slate-400 mt-0.5">
+                시작: ${task.startDate || '-'} ${task.done && task.endDate ? `→ <span class="text-blue-600 font-semibold">완료: ${task.endDate}</span>` : ''}
+              </div>
+            </div>
+            <input type="text" value="${escapeHtml(task.memo || '')}" onchange="updateTaskMemo('${task.id}', this.value)" placeholder="실적/수치 메모 (예: 245호 발행)" class="w-full sm:w-52 px-2.5 py-1 rounded border border-slate-200 text-xs bg-white focus:outline-none focus:border-blue-400" />
+            <div class="hide-in-report flex items-center gap-1">
+              <button onclick="duplicateTask('${task.id}')" class="px-2 py-1 rounded text-[11px] text-slate-500 hover:bg-slate-100 border border-slate-200" title="동일 업무 복제">복사</button>
+              <button onclick="deleteTask('${task.id}')" class="px-2 py-1 rounded text-[11px] text-rose-500 hover:bg-rose-50 border border-slate-200" title="삭제">삭제</button>
+            </div>
+          `;
+          listEl.appendChild(row);
+        });
+      });
+    }
+
+    function addTask(e) {
+      e.preventDefault();
+      const catId = document.getElementById('newTaskCat').value;
+      const cycle = document.getElementById('newTaskCycle').value;
+      const title = document.getElementById('newTaskTitle').value.trim();
+      const startDate = document.getElementById('newTaskStart').value || TODAY;
+      if (!title) return;
+
+      appData.tasks.unshift({
+        id: 't_' + Date.now(),
+        catId,
+        cycle,
+        title,
+        startDate,
+        endDate: '',
+        done: false,
+        memo: ''
+      });
+      document.getElementById('newTaskTitle').value = '';
+      saveData();
+      renderCategoryCards();
+      renderTasks();
+      showToast('새 업무가 추가되었습니다.');
+    }
+
+    function toggleTask(taskId) {
+      const task = appData.tasks.find(t => t.id === taskId);
+      if (!task) return;
+      task.done = !task.done;
+      if (task.done) {
+        task.endDate = TODAY;
+        // 완료 체크 즉시 히스토리 탭에 영구 복제 저장
+        appData.history.unshift({
+          id: 'h_' + Date.now(),
+          catId: task.catId,
+          cycle: task.cycle,
+          title: task.title,
+          startDate: task.startDate || TODAY,
+          endDate: TODAY,
+          memo: task.memo || ''
+        });
+        showToast('완료 처리 및 [히스토리]에 자동 기록되었습니다.');
+      } else {
+        task.endDate = '';
+      }
+      saveData();
+      renderCategoryCards();
+      renderTasks();
+      renderHistory();
+    }
+
+    function updateTaskMemo(taskId, val) {
+      const task = appData.tasks.find(t => t.id === taskId);
+      if (task) {
+        task.memo = val;
+        saveData();
+      }
+    }
+
+    function duplicateTask(taskId) {
+      const task = appData.tasks.find(t => t.id === taskId);
+      if (!task) return;
+      appData.tasks.unshift({
+        id: 't_' + Date.now(),
+        catId: task.catId,
+        cycle: task.cycle,
+        title: task.title,
+        startDate: TODAY,
+        endDate: '',
+        done: false,
+        memo: task.memo
+      });
+      saveData();
+      renderCategoryCards();
+      renderTasks();
+      showToast('업무 항목이 복제되었습니다.');
+    }
+
+    function deleteTask(taskId) {
+      if (!confirm('이 업무 항목을 목록에서 삭제할까요? (이미 완료된 히스토리 기록은 유지됩니다)')) return;
+      appData.tasks = appData.tasks.filter(t => t.id !== taskId);
+      saveData();
+      renderCategoryCards();
+      renderTasks();
+    }
+
+    function resetCheckedTasks() {
+      const checkedCount = appData.tasks.filter(t => t.done).length;
+      if (checkedCount === 0) {
+        showToast('초기화할 완료 항목이 없습니다.');
+        return;
+      }
+      if (!confirm(`완료된 ${checkedCount}건의 체크박스와 메모를 다음 주기를 위해 초기화할까요?\n([히스토리] 탭에 쌓인 실적 기록은 그대로 보존됩니다.)`)) return;
+      appData.tasks.forEach(t => {
+        if (t.done) {
+          t.done = false;
+          t.endDate = '';
+          t.memo = '';
+          t.startDate = TODAY;
         }
+      });
+      saveData();
+      renderCategoryCards();
+      renderTasks();
+      showToast('반복 업무 체크가 초기화되었습니다.');
+    }
 
-        // ---------------------------------------------------------------------
-        // 2. PWA 아이콘 & Manifest 초기화
-        // ---------------------------------------------------------------------
-        function setupPWA() {
-            const iconSvg = `
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-                    <defs>
-                        <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
-                            <stop offset="0%" stop-color="#2563EB"/>
-                            <stop offset="100%" stop-color="#1D4ED8"/>
-                        </linearGradient>
-                    </defs>
-                    <rect width="512" height="512" rx="112" fill="url(#bg)"/>
-                    <rect x="116" y="96" width="280" height="320" rx="36" fill="#FFFFFF"/>
-                    <rect x="186" y="72" width="140" height="48" rx="16" fill="#93C5FD"/>
-                    <path d="M172 216l36 36 72-72" fill="none" stroke="#2563EB" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>
-                    <rect x="172" y="296" width="168" height="22" rx="11" fill="#CBD5E1"/>
-                    <rect x="172" y="344" width="116" height="22" rx="11" fill="#E2E8F0"/>
-                </svg>
-            `.trim();
-            const iconUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(iconSvg);
+    // ==========================================
+    // TAB 2: 히스토리 (자유 수정, 직접 추가, 추출)
+    // ==========================================
+    function renderHistory() {
+      const tbody = document.getElementById('historyTableBody');
+      if (!tbody) return;
+      const filterCat = document.getElementById('historyFilterCat').value;
+      const filterMonth = document.getElementById('historyFilterMonth').value;
+      const keyword = document.getElementById('historySearch').value.trim().toLowerCase();
 
-            const fav = document.getElementById('favicon-link');
-            const appleIcon = document.getElementById('apple-touch-icon-link');
-            if (fav) fav.href = iconUrl;
-            if (appleIcon) appleIcon.href = iconUrl;
+      const filtered = appData.history.filter(item => {
+        if (filterCat !== 'ALL' && item.catId !== filterCat) return false;
+        if (filterMonth && !(item.endDate || '').startsWith(filterMonth)) return false;
+        if (keyword) {
+          const hay = `${item.title} ${item.memo}`.toLowerCase();
+          if (!hay.includes(keyword)) return false;
+        }
+        return true;
+      });
 
-            const manifestObj = {
-                name: '업무 보고 및 실적 관리 대시보드',
-                short_name: '업무실적관리',
-                start_url: window.location.href.split('#')[0],
-                display: 'standalone',
-                background_color: '#f8fafc',
-                theme_color: '#2563eb',
-                icons: [{ src: iconUrl, sizes: '192x192 512x512', type: 'image/svg+xml' }]
+      tbody.innerHTML = '';
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-slate-400">표시할 실적 히스토리가 없습니다. 업무를 체크하거나 [+ 실적 직접 추가]를 눌러보세요.</td></tr>`;
+        return;
+      }
+
+      filtered.forEach(item => {
+        const cat = appData.categories.find(c => c.id === item.catId);
+        const catName = cat ? cat.name : '기타 업무';
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-slate-50 transition';
+        tr.innerHTML = `
+          <td class="py-2.5 px-3 text-[11px] text-slate-500 whitespace-nowrap">
+            <div>시작: ${escapeHtml(item.startDate || '-')}</div>
+            <div class="font-bold text-blue-700">완료: ${escapeHtml(item.endDate || '-')}</div>
+          </td>
+          <td class="py-2.5 px-3 font-semibold text-slate-700">${escapeHtml(catName)}</td>
+          <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded bg-slate-100 text-slate-600 text-[11px]">${escapeHtml(item.cycle || '상시')}</span></td>
+          <td class="py-2.5 px-3 font-medium text-slate-900">${escapeHtml(item.title)}</td>
+          <td class="py-2.5 px-3 text-slate-600">${escapeHtml(item.memo || '-')}</td>
+          <td class="py-2.5 px-3 text-center whitespace-nowrap">
+            <button onclick="openHistoryModal('${item.id}')" class="px-2 py-1 rounded bg-blue-50 text-blue-600 hover:bg-blue-100 font-semibold mr-1">수정</button>
+            <button onclick="deleteHistoryItem('${item.id}')" class="px-2 py-1 rounded bg-rose-50 text-rose-600 hover:bg-rose-100 font-semibold">삭제</button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function openHistoryModal(histId = null) {
+      populateCategorySelects();
+      const modal = document.getElementById('historyModal');
+      if (histId) {
+        const item = appData.history.find(h => h.id === histId);
+        if (!item) return;
+        document.getElementById('historyModalTitle').textContent = '실적 히스토리 자유 수정';
+        document.getElementById('editHistId').value = item.id;
+        document.getElementById('editHistCat').value = item.catId;
+        document.getElementById('editHistCycle').value = item.cycle || '상시';
+        document.getElementById('editHistStart').value = item.startDate || TODAY;
+        document.getElementById('editHistEnd').value = item.endDate || TODAY;
+        document.getElementById('editHistTitle').value = item.title;
+        document.getElementById('editHistMemo').value = item.memo || '';
+      } else {
+        document.getElementById('historyModalTitle').textContent = '새 실적 히스토리 직접 추가';
+        document.getElementById('editHistId').value = '';
+        document.getElementById('editHistCycle').value = '프로젝트';
+        document.getElementById('editHistStart').value = TODAY;
+        document.getElementById('editHistEnd').value = TODAY;
+        document.getElementById('editHistTitle').value = '';
+        document.getElementById('editHistMemo').value = '';
+      }
+      modal.classList.remove('hidden');
+    }
+
+    function saveHistoryItem(e) {
+      e.preventDefault();
+      const id = document.getElementById('editHistId').value;
+      const catId = document.getElementById('editHistCat').value;
+      const cycle = document.getElementById('editHistCycle').value;
+      const startDate = document.getElementById('editHistStart').value;
+      const endDate = document.getElementById('editHistEnd').value;
+      const title = document.getElementById('editHistTitle').value.trim();
+      const memo = document.getElementById('editHistMemo').value.trim();
+
+      if (id) {
+        const idx = appData.history.findIndex(h => h.id === id);
+        if (idx > -1) {
+          appData.history[idx] = { id, catId, cycle, startDate, endDate, title, memo };
+        }
+        showToast('히스토리 내용이 수정되었습니다.');
+      } else {
+        appData.history.unshift({
+          id: 'h_' + Date.now(),
+          catId, cycle, startDate, endDate, title, memo
+        });
+        showToast('새 실적이 히스토리에 추가되었습니다.');
+      }
+      saveData();
+      renderHistory();
+      closeModal('historyModal');
+    }
+
+    function deleteHistoryItem(id) {
+      if (!confirm('이 실적 히스토리 기록을 영구 삭제할까요?')) return;
+      appData.history = appData.history.filter(h => h.id !== id);
+      saveData();
+      renderHistory();
+      showToast('히스토리 항목이 삭제되었습니다.');
+    }
+
+    function resetHistoryFilters() {
+      document.getElementById('historyFilterCat').value = 'ALL';
+      document.getElementById('historyFilterMonth').value = '';
+      document.getElementById('historySearch').value = '';
+      renderHistory();
+    }
+
+    function copyCareerSummary() {
+      if (appData.history.length === 0) {
+        showToast('복사할 실적 히스토리가 아직 없습니다.');
+        return;
+      }
+      let lines = ['[주요 업무 수행 실적 요약]', ''];
+      appData.categories.forEach(cat => {
+        const items = appData.history.filter(h => h.catId === cat.id);
+        if (items.length > 0) {
+          lines.push(`■ ${cat.name} (총 ${items.length}건)`);
+          items.forEach(i => {
+            lines.push(`  - [${i.endDate}] ${i.title}${i.memo ? ` (${i.memo})` : ''}`);
+          });
+          lines.push('');
+        }
+      });
+      navigator.clipboard.writeText(lines.join('\n')).then(() => showToast('경력기술서용 실적 요약이 복사되었습니다.'));
+    }
+
+    function exportHistoryCSV() {
+      const headers = ['완료일', '시작일', '대분류', '구분', '수행업무내용', '성과수치메모'];
+      const rows = appData.history.map(h => {
+        const cat = appData.categories.find(c => c.id === h.catId);
+        return [
+          h.endDate || '',
+          h.startDate || '',
+          cat ? cat.name : '기타',
+          h.cycle || '',
+          `"${(h.title || '').replace(/"/g, '""')}"`,
+          `"${(h.memo || '').replace(/"/g, '""')}"`
+        ].join(',');
+      });
+      const csv = '\uFEFF' + [headers.join(','), ...rows].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `업무실적_히스토리_${TODAY}.csv`;
+      a.click();
+      showToast('엑셀(CSV) 파일로 다운로드되었습니다.');
+    }
+
+    // ==========================================
+    // TAB 3: 담당자 및 아이디·비밀번호 관리
+    // ==========================================
+    function renderAccounts() {
+      const grid = document.getElementById('accountGrid');
+      if (!grid) return;
+      const filterCat = document.getElementById('accountFilterCat').value;
+      const keyword = document.getElementById('accountSearch').value.trim().toLowerCase();
+
+      const filtered = appData.accounts.filter(acc => {
+        if (filterCat !== 'ALL' && acc.cat !== filterCat) return false;
+        if (keyword) {
+          const hay = `${acc.service} ${acc.user} ${acc.manager} ${acc.contact} ${acc.memo}`.toLowerCase();
+          if (!hay.includes(keyword)) return false;
+        }
+        return true;
+      });
+
+      grid.innerHTML = '';
+      if (filtered.length === 0) {
+        grid.innerHTML = `<div class="col-span-full py-10 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-xl">등록된 계정이나 담당자 정보가 없습니다. 우측 상단 [+ 새 계정 · 담당자 등록]을 눌러 추가해 보세요.</div>`;
+        return;
+      }
+
+      filtered.forEach(acc => {
+        const card = document.createElement('div');
+        card.className = 'border border-slate-200 rounded-xl p-4 bg-white hover:border-blue-300 transition shadow-sm flex flex-col justify-between space-y-3';
+        card.innerHTML = `
+          <div>
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-50 text-blue-700">${escapeHtml(acc.cat)}</span>
+                <h4 class="text-sm font-bold text-slate-900 mt-1.5">${escapeHtml(acc.service)}</h4>
+              </div>
+              ${acc.url ? `<a href="${escapeHtml(acc.url)}" target="_blank" rel="noopener" class="text-[11px] font-semibold text-blue-600 hover:underline shrink-0">접속 ↗</a>` : ''}
+            </div>
+
+            <div class="mt-3 space-y-1.5 bg-slate-50 p-2.5 rounded-lg border border-slate-100 text-xs">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-slate-400 text-[11px]">ID</span>
+                <div class="flex items-center gap-1.5">
+                  <span class="font-mono font-medium text-slate-800">${escapeHtml(acc.user || '-')}</span>
+                  ${acc.user ? `<button onclick="copyText('${escapeJs(acc.user)}', '아이디')" class="text-[10px] px-1.5 py-0.5 rounded bg-white border border-slate-200 hover:bg-slate-100">복사</button>` : ''}
+                </div>
+              </div>
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-slate-400 text-[11px]">PW</span>
+                <div class="flex items-center gap-1.5">
+                  <span id="pw-mask-${acc.id}" data-shown="0" data-pw="${escapeHtml(acc.pass || '')}" class="font-mono text-slate-800">${acc.pass ? '••••••••' : '-'}</span>
+                  ${acc.pass ? `
+                    <button onclick="togglePw('${acc.id}')" class="text-[10px] px-1.5 py-0.5 rounded bg-white border border-slate-200 hover:bg-slate-100">보기</button>
+                    <button onclick="copyText('${escapeJs(acc.pass)}', '비밀번호')" class="text-[10px] px-1.5 py-0.5 rounded bg-white border border-slate-200 hover:bg-slate-100">복사</button>
+                  ` : ''}
+                </div>
+              </div>
+            </div>
+
+            ${(acc.manager || acc.contact) ? `
+              <div class="mt-2.5 text-xs text-slate-600 flex items-center justify-between border-t border-slate-100 pt-2">
+                <span>👤 <strong>${escapeHtml(acc.manager || '담당자')}</strong> ${acc.contact ? `(${escapeHtml(acc.contact)})` : ''}</span>
+                ${acc.contact ? `<button onclick="copyText('${escapeJs(acc.contact)}', '연락처')" class="text-[10px] text-blue-600 hover:underline">복사</button>` : ''}
+              </div>
+            ` : ''}
+
+            ${acc.memo ? `<p class="mt-2 text-[11px] text-slate-500 bg-amber-50/60 px-2.5 py-1.5 rounded border border-amber-100">${escapeHtml(acc.memo)}</p>` : ''}
+          </div>
+
+          <div class="flex justify-end gap-1.5 pt-2 border-t border-slate-100 text-[11px]">
+            <button onclick="openAccountModal('${acc.id}')" class="px-2.5 py-1 rounded bg-slate-100 text-slate-700 hover:bg-slate-200 font-semibold">수정</button>
+            <button onclick="deleteAccountItem('${acc.id}')" class="px-2.5 py-1 rounded bg-rose-50 text-rose-600 hover:bg-rose-100 font-semibold">삭제</button>
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    function togglePw(id) {
+      const el = document.getElementById(`pw-mask-${id}`);
+      if (!el) return;
+      const shown = el.getAttribute('data-shown') === '1';
+      el.textContent = shown ? '••••••••' : el.getAttribute('data-pw');
+      el.setAttribute('data-shown', shown ? '0' : '1');
+    }
+
+    function openAccountModal(accId = null) {
+      const modal = document.getElementById('accountModal');
+      if (accId) {
+        const acc = appData.accounts.find(a => a.id === accId);
+        if (!acc) return;
+        document.getElementById('accountModalTitle').textContent = '계정 · 담당자 정보 수정';
+        document.getElementById('editAccId').value = acc.id;
+        document.getElementById('editAccCat').value = acc.cat;
+        document.getElementById('editAccService').value = acc.service;
+        document.getElementById('editAccUrl').value = acc.url || '';
+        document.getElementById('editAccUser').value = acc.user || '';
+        document.getElementById('editAccPass').value = acc.pass || '';
+        document.getElementById('editAccManager').value = acc.manager || '';
+        document.getElementById('editAccContact').value = acc.contact || '';
+        document.getElementById('editAccMemo').value = acc.memo || '';
+      } else {
+        document.getElementById('accountModalTitle').textContent = '새 계정 · 담당자 등록';
+        document.getElementById('editAccId').value = '';
+        document.getElementById('editAccService').value = '';
+        document.getElementById('editAccUrl').value = '';
+        document.getElementById('editAccUser').value = '';
+        document.getElementById('editAccPass').value = '';
+        document.getElementById('editAccManager').value = '';
+        document.getElementById('editAccContact').value = '';
+        document.getElementById('editAccMemo').value = '';
+      }
+      modal.classList.remove('hidden');
+    }
+
+    function saveAccountItem(e) {
+      e.preventDefault();
+      const id = document.getElementById('editAccId').value;
+      const item = {
+        id: id || 'acc_' + Date.now(),
+        cat: document.getElementById('editAccCat').value,
+        service: document.getElementById('editAccService').value.trim(),
+        url: document.getElementById('editAccUrl').value.trim(),
+        user: document.getElementById('editAccUser').value.trim(),
+        pass: document.getElementById('editAccPass').value.trim(),
+        manager: document.getElementById('editAccManager').value.trim(),
+        contact: document.getElementById('editAccContact').value.trim(),
+        memo: document.getElementById('editAccMemo').value.trim()
+      };
+      if (id) {
+        const idx = appData.accounts.findIndex(a => a.id === id);
+        if (idx > -1) appData.accounts[idx] = item;
+        showToast('계정·담당자 정보가 수정되었습니다.');
+      } else {
+        appData.accounts.unshift(item);
+        showToast('새 계정·담당자가 등록되었습니다.');
+      }
+      saveData();
+      renderAccounts();
+      closeModal('accountModal');
+    }
+
+    function deleteAccountItem(id) {
+      if (!confirm('이 계정·담당자 정보를 삭제할까요?')) return;
+      appData.accounts = appData.accounts.filter(a => a.id !== id);
+      saveData();
+      renderAccounts();
+      showToast('삭제되었습니다.');
+    }
+
+    // ==========================================
+    // 대분류 편집 및 보고서 복사 / 백업
+    // ==========================================
+    function openCategoryModal() {
+      const list = document.getElementById('categoryEditList');
+      list.innerHTML = '';
+      appData.categories.forEach((cat, idx) => {
+        const row = document.createElement('div');
+        row.className = 'flex items-center gap-2 bg-slate-50 p-2 rounded border border-slate-200';
+        row.innerHTML = `
+          <input type="text" value="${escapeHtml(cat.name)}" onchange="updateCat(${idx}, 'name', this.value)" class="w-1/3 px-2 py-1 rounded border border-slate-300 bg-white font-semibold" />
+          <input type="text" value="${escapeHtml(cat.desc)}" onchange="updateCat(${idx}, 'desc', this.value)" class="flex-1 px-2 py-1 rounded border border-slate-300 bg-white" />
+          <button onclick="deleteCat(${idx})" class="px-2 py-1 text-rose-600 hover:bg-rose-50 rounded">삭제</button>
+        `;
+        list.appendChild(row);
+      });
+      document.getElementById('categoryModal').classList.remove('hidden');
+    }
+
+    function updateCat(idx, field, val) {
+      appData.categories[idx][field] = val.trim();
+      saveData();
+      renderAll();
+    }
+
+    function addCategory() {
+      const name = document.getElementById('newCatName').value.trim();
+      const desc = document.getElementById('newCatDesc').value.trim();
+      if (!name) return;
+      appData.categories.push({ id: 'cat_' + Date.now(), name, desc });
+      document.getElementById('newCatName').value = '';
+      document.getElementById('newCatDesc').value = '';
+      saveData();
+      renderAll();
+      openCategoryModal();
+    }
+
+    function deleteCat(idx) {
+      if (appData.categories.length <= 1) {
+        alert('최소 1개의 대분류는 유지해야 합니다.');
+        return;
+      }
+      if (!confirm('이 대분류를 삭제할까요?')) return;
+      appData.categories.splice(idx, 1);
+      saveData();
+      renderAll();
+      openCategoryModal();
+    }
+
+    function toggleReportMode() {
+      document.body.classList.toggle('report-mode');
+      const isReport = document.body.classList.contains('report-mode');
+      document.getElementById('reportModeBtn').textContent = isReport ? '✏️ 편집 모드로 복귀' : '👁️ 보고용 뷰 전환';
+    }
+
+    function copyReportSummary() {
+      let lines = [`[담당 업무 현황 보고 - ${TODAY}]`, ''];
+      appData.categories.forEach((cat, i) => {
+        const items = appData.tasks.filter(t => t.catId === cat.id);
+        const done = items.filter(t => t.done).length;
+        lines.push(`${i + 1}. ${cat.name} (진행률 ${items.length ? Math.round((done / items.length) * 100) : 0}%)`);
+        lines.push(`   - 역할: ${cat.desc}`);
+        items.forEach(t => {
+          lines.push(`   ${t.done ? '☑' : '☐'} [${t.cycle}] ${t.title}${t.memo ? ` → ${t.memo}` : ''}`);
+        });
+        lines.push('');
+      });
+      navigator.clipboard.writeText(lines.join('\n')).then(() => showToast('대표 보고용 요약 텍스트가 복사되었습니다.'));
+    }
+
+    function exportBackup() {
+      const blob = new Blob([JSON.stringify(appData, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `업무대시보드_통합백업_${TODAY}.json`;
+      a.click();
+      showToast('백업 파일이 다운로드되었습니다.');
+    }
+
+    function importBackup(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          if (parsed.categories && parsed.tasks) {
+            appData = {
+              categories: parsed.categories,
+              tasks: parsed.tasks,
+              history: parsed.history || [],
+              accounts: parsed.accounts || []
             };
-
-            try {
-                const blob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
-                const link = document.getElementById('pwa-manifest-link');
-                if (link) link.href = URL.createObjectURL(blob);
-            } catch (e) {}
+            saveData();
+            renderAll();
+            showToast('백업 데이터를 성공적으로 불러왔습니다.');
+          }
+        } catch (err) {
+          alert('올바른 백업 JSON 파일이 아닙니다.');
         }
+      };
+      reader.readAsText(file);
+    }
 
-        function openAppGuideModal() { document.getElementById('appGuideModal').classList.remove('hidden'); }
-        function closeAppGuideModal() { document.getElementById('appGuideModal').classList.add('hidden'); }
+    // ==========================================
+    // Firebase 클라우드 실시간 동기화
+    // ==========================================
+    function openSyncModal() {
+      document.getElementById('firebaseConfigInput').value = localStorage.getItem('workFirebaseConfig') || '';
+      document.getElementById('syncPasswordInput').value = localStorage.getItem('workSyncKey') || '';
+      document.getElementById('syncModal').classList.remove('hidden');
+    }
 
-        function downloadWindowsLauncher(browser) {
-            const exeName = browser === 'chrome' ? 'chrome' : 'msedge';
-            const batContent = [
-                '@echo off',
-                'chcp 65001 > nul',
-                'set "TARGET=%~dp0work_report_dashboard.html"',
-                'if not exist "%TARGET%" (',
-                '    echo [안내] 같은 폴더에 work_report_dashboard.html 파일이 있는지 확인해 주세요.',
-                '    pause',
-                '    exit /b',
-                ')',
-                `start "" ${exeName} --app="file:///%TARGET%"`,
-                'exit'
-            ].join('\r\n');
+    function parseFirebaseConfig(raw) {
+      let cleaned = raw.trim().replace(/^const\s+firebaseConfig\s*=\s*/, '').replace(/;$/, '').trim();
+      try {
+        return JSON.parse(cleaned);
+      } catch (e) {
+        // 따옴표 없는 JS 객체 형태 파싱 지원
+        return Function('"use strict";return (' + cleaned + ')')();
+      }
+    }
 
-            const blob = new Blob([batContent], { type: 'application/bat' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = `업무실적관리_실행_${browser === 'chrome' ? 'Chrome' : 'Edge'}.bat`;
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            URL.revokeObjectURL(url);
-            showToast('실행기(.bat)가 다운로드되었습니다. HTML 파일과 같은 폴더에 두고 실행하세요.');
+    async function connectCloud() {
+      const rawCfg = document.getElementById('firebaseConfigInput').value;
+      const syncKey = document.getElementById('syncPasswordInput').value.trim();
+      if (!rawCfg || syncKey.length < 8) {
+        alert('firebaseConfig 값과 8글자 이상의 비밀번호를 모두 입력해 주세요.');
+        return;
+      }
+      try {
+        const cfgObj = parseFirebaseConfig(rawCfg);
+        localStorage.setItem('workFirebaseConfig', JSON.stringify(cfgObj));
+        localStorage.setItem('workSyncKey', syncKey);
+        await initFirebase(cfgObj, syncKey, true);
+        closeModal('syncModal');
+      } catch (err) {
+        alert('firebaseConfig 형식이 올바르지 않습니다. 중괄호 { ... } 전체를 복사해 넣어주세요.');
+      }
+    }
+
+    async function autoConnectSavedCloud() {
+      const savedCfg = localStorage.getItem('workFirebaseConfig');
+      const savedKey = localStorage.getItem('workSyncKey');
+      if (savedCfg && savedKey && savedKey.length >= 8) {
+        try {
+          await initFirebase(JSON.parse(savedCfg), savedKey, false);
+        } catch (e) {
+          console.error(e);
         }
+      }
+    }
 
-        // ---------------------------------------------------------------------
-        // 3. 기본 샘플 데이터 및 상태 스토어
-        // ---------------------------------------------------------------------
-        const LOCAL_DATA_KEY = 'work_dashboard_data_v3';
-        const CLOUD_CONF_KEY = 'work_dashboard_cloud_config_v3';
+    async function initFirebase(cfgObj, syncKey, isManual) {
+      if (!firebase.apps.length) {
+        firebase.initializeApp(cfgObj);
+      }
+      db = firebase.firestore();
+      const docRef = db.collection('work_dashboards').doc(syncKey);
 
-        const today = getTodayStr();
-
-        const DEFAULT_CATEGORIES = [
-            {
-                id: 'cat-1',
-                title: '디지털 광고 및 유입 관리',
-                role: '검색광고(파워링크/구글), GFA 운영, 키워드/단가 최적화',
-                tasks: [
-                    { id: 't-101', freq: '주간', title: '네이버 파워링크 및 구글 검색광고 주간 키워드/입찰단가 최적화', startDate: today, completedDate: today, memo: '전주 대비 전환단가(CPA) 8% 개선', completed: true, lastHistoryId: 'h-101' },
-                    { id: 't-102', freq: '주간', title: '네이버 GFA(성과형 디스플레이) 소재별 CTR 및 예산 소진율 점검', startDate: today, completedDate: '', memo: '신규 배너 A/B 테스트 진행 중', completed: false, lastHistoryId: null },
-                    { id: 't-103', freq: '월간', title: '월간 매체별 광고 집행비 정산 및 ROAS 성과 리포트 작성', startDate: today, completedDate: '', memo: '', completed: false, lastHistoryId: null }
-                ]
-            },
-            {
-                id: 'cat-2',
-                title: '콘텐츠 및 채널 운영',
-                role: '기업 블로그 정기 발행, 뉴스레터/EDM 제작 및 발송',
-                tasks: [
-                    { id: 't-201', freq: '주간', title: '기업 공식 블로그 솔루션 활용 사례 및 기술 콘텐츠 정기 발행', startDate: today, completedDate: today, memo: '블로그 245호 발행 완료', completed: true, lastHistoryId: 'h-201' },
-                    { id: 't-202', freq: '월간', title: '기존 고객 및 잠재 리드 대상 월간 뉴스레터(EDM) 기획·발송', startDate: today, completedDate: '', memo: '오픈율 목표 25%', completed: false, lastHistoryId: null },
-                    { id: 't-203', freq: '상시', title: '주요 제품 소개서 및 백서(Whitepaper) 다운로드 랜딩 페이지 관리', startDate: today, completedDate: '', memo: '', completed: false, lastHistoryId: null }
-                ]
-            },
-            {
-                id: 'cat-3',
-                title: '이커머스(스토어) 운영',
-                role: '스마트스토어 상품 관리, 주간 경쟁사 가격 모니터링',
-                tasks: [
-                    { id: 't-301', freq: '주간', title: '주간 경쟁사 주요 품목 판매가 및 프로모션 동향 모니터링', startDate: today, completedDate: today, memo: '주간 단가 점검 완료', completed: true, lastHistoryId: 'h-301' },
-                    { id: 't-302', freq: '상시', title: '네이버 스마트스토어 신규 상품 등록, 옵션/재고 및 상세페이지 현행화', startDate: today, completedDate: '', memo: '', completed: false, lastHistoryId: null }
-                ]
-            },
-            {
-                id: 'cat-4',
-                title: '세미나·이벤트 및 제작물',
-                role: '온/오프라인 세미나 기획·운영, 홍보물·판촉물 디자인',
-                tasks: [
-                    { id: 't-401', freq: '프로젝트', title: '하반기 고객 초청 웨비나/오프라인 세미나 기획 및 모객 페이지 오픈', startDate: today, completedDate: '', memo: '사전 등록자 120명 돌파', completed: false, lastHistoryId: null },
-                    { id: 't-402', freq: '프로젝트', title: '전시회 및 영업 지원용 리플렛, 배너, 기업 판촉물 디자인 발주', startDate: today, completedDate: '', memo: '', completed: false, lastHistoryId: null }
-                ]
-            },
-            {
-                id: 'cat-5',
-                title: '파트너사 캠페인 및 리드 관리',
-                role: '제조사별 MDF 캠페인 집행, 인바운드 문의 응대 및 갱신 관리',
-                tasks: [
-                    { id: 't-501', freq: '프로젝트', title: '글로벌 제조사별 MDF 공동 마케팅 캠페인 집행 및 증빙 자료 취합', startDate: today, completedDate: today, memo: '분기 MDF 정산 서류 제출 완료', completed: true, lastHistoryId: 'h-501' },
-                    { id: 't-502', freq: '상시', title: '홈페이지/채널 인바운드 도입 문의 1차 응대 및 영업팀 리드 배분', startDate: today, completedDate: '', memo: '금주 유효 리드 14건 인계', completed: false, lastHistoryId: null },
-                    { id: 't-503', freq: '월간', title: '기존 구독/라이선스 고객 만료 도래 건 갱신 안내 캠페인 발송', startDate: today, completedDate: '', memo: '', completed: false, lastHistoryId: null }
-                ]
-            }
-        ];
-
-        const DEFAULT_HISTORY = [
-            { id: 'h-101', categoryId: 'cat-1', categoryName: '디지털 광고 및 유입 관리', tag: '주간', title: '네이버 파워링크 및 구글 검색광고 주간 키워드/입찰단가 최적화', startDate: today, completedDate: today, memo: '전주 대비 전환단가(CPA) 8% 개선' },
-            { id: 'h-201', categoryId: 'cat-2', categoryName: '콘텐츠 및 채널 운영', tag: '주간', title: '기업 공식 블로그 솔루션 활용 사례 및 기술 콘텐츠 정기 발행', startDate: today, completedDate: today, memo: '블로그 245호 발행 완료' },
-            { id: 'h-301', categoryId: 'cat-3', categoryName: '이커머스(스토어) 운영', tag: '주간', title: '주간 경쟁사 주요 품목 판매가 및 프로모션 동향 모니터링', startDate: today, completedDate: today, memo: '주간 단가 점검 완료' },
-            { id: 'h-501', categoryId: 'cat-5', categoryName: '파트너사 캠페인 및 리드 관리', tag: '프로젝트', title: '글로벌 제조사별 MDF 공동 마케팅 캠페인 집행 및 증빙 자료 취합', startDate: today, completedDate: today, memo: '분기 MDF 정산 서류 제출 완료' }
-        ];
-
-        const DEFAULT_ACCOUNTS = [
-            {
-                id: 'acc-1',
-                category: '광고·마케팅',
-                service: '네이버 검색광고 / GFA',
-                url: 'https://searchad.naver.com',
-                loginId: 'mkt_biz_master',
-                password: 'NaverAd!2026#',
-                managerName: '이서연 대리 (공식 대행사)',
-                managerContact: '010-2345-6789 / sy.lee@agency.co.kr',
-                memo: '월말 세금계산서 발행 요청 필요 / 비즈머니 잔액 매주 월요일 확인'
-            },
-            {
-                id: 'acc-2',
-                category: '파트너사 포털',
-                service: '글로벌 제조사 MDF 파트너 포털',
-                url: 'https://partner.vendor-portal.com',
-                loginId: 'partner_kr@company.co.kr',
-                password: 'VendorMdf$99',
-                managerName: '박지훈 차장 (채널 매니저)',
-                managerContact: '02-555-8910 / jh.park@vendor.com',
-                memo: '분기별 MDF 캠페인 결과 보고서 및 인보이스 업로드 전용 계정'
-            },
-            {
-                id: 'acc-3',
-                category: '이커머스·채널',
-                service: '네이버 스마트스토어 센터',
-                url: 'https://sell.smartstore.naver.com',
-                loginId: 'store_admin@company.co.kr',
-                password: 'StoreSafe@77',
-                managerName: '김현우 과장 (물류·발주 담당)',
-                managerContact: '010-9876-5432',
-                memo: '2차 인증 시 마케팅 공용폰 문자 확인 필요'
-            }
-        ];
-
-        let state = {
-            activeMainTab: 'WORK',     // 'WORK' | 'HISTORY' | 'ACCOUNTS'
-            categories: [],
-            history: [],
-            accounts: [],
-            activeWorkFilter: 'ALL',
-            reportMode: false,
-            hideCompleted: false,
-            activeAccountFilter: 'ALL',
-            accountSearchQuery: '',
-            visiblePasswords: {}
+      const snap = await docRef.get();
+      if (snap.exists && snap.data().payload) {
+        const remote = JSON.parse(snap.data().payload);
+        appData = {
+          categories: remote.categories || appData.categories,
+          tasks: remote.tasks || appData.tasks,
+          history: remote.history || [],
+          accounts: remote.accounts || []
         };
+        saveData(true);
+        renderAll();
+      } else {
+        await saveData(false);
+      }
 
-        // Firebase 실시간 동기화 런타임 변수
-        let cloudState = {
-            connected: false,
-            syncing: false,
-            config: null,
-            syncKey: '',
-            db: null,
-            unsubscribe: null,
-            isApplyingRemote: false
-        };
-
-        // ---------------------------------------------------------------------
-        // 4. 초기화 & 데이터 로드 / 저장 (로컬 + 클라우드 양방향)
-        // ---------------------------------------------------------------------
-        function init() {
-            setupPWA();
-            loadLocalData();
-            renderAll();
-            autoConnectSavedCloud();
+      if (unsubscribeSnapshot) unsubscribeSnapshot();
+      unsubscribeSnapshot = docRef.onSnapshot(doc => {
+        if (doc.exists && doc.data().payload) {
+          const remote = JSON.parse(doc.data().payload);
+          appData = {
+            categories: remote.categories || appData.categories,
+            tasks: remote.tasks || appData.tasks,
+            history: remote.history || [],
+            accounts: remote.accounts || []
+          };
+          localStorage.setItem('workDashboardData_v3', JSON.stringify(appData));
+          renderAll();
         }
-
-        function loadLocalData() {
-            try {
-                const raw = localStorage.getItem(LOCAL_DATA_KEY);
-                if (raw) {
-                    const parsed = JSON.parse(raw);
-                    state.categories = Array.isArray(parsed.categories) ? parsed.categories : JSON.parse(JSON.stringify(DEFAULT_CATEGORIES));
-                    state.history = Array.isArray(parsed.history) ? parsed.history : JSON.parse(JSON.stringify(DEFAULT_HISTORY));
-                    state.accounts = Array.isArray(parsed.accounts) ? parsed.accounts : JSON.parse(JSON.stringify(DEFAULT_ACCOUNTS));
-                    return;
-                }
-            } catch (e) {
-                console.error('로컬 데이터 로드 오류:', e);
-            }
-
-            state.categories = JSON.parse(JSON.stringify(DEFAULT_CATEGORIES));
-            state.history = JSON.parse(JSON.stringify(DEFAULT_HISTORY));
-            state.accounts = JSON.parse(JSON.stringify(DEFAULT_ACCOUNTS));
-            saveLocalOnly();
-        }
-
-        function saveLocalOnly() {
-            try {
-                const payload = {
-                    categories: state.categories,
-                    history: state.history,
-                    accounts: state.accounts,
-                    updatedAt: new Date().toISOString()
-                };
-                localStorage.setItem(LOCAL_DATA_KEY, JSON.stringify(payload));
-            } catch (e) {
-                console.error('로컬 저장 오류:', e);
-            }
-        }
-
-        // 모든 데이터 변경 시 호출되는 통합 저장 함수
-        function persistData() {
-            saveLocalOnly();
-            if (cloudState.connected && cloudState.db && cloudState.syncKey && !cloudState.isApplyingRemote) {
-                pushToCloud();
-            }
-        }
-
-        // ---------------------------------------------------------------------
-        // 5. Firebase 클라우드 실시간 동기화 로직
-        // ---------------------------------------------------------------------
-        // 사용자가 붙여넣은 JS 객체 형태({ apiKey: "..." })나 JSON을 안전하게 파싱
-        function parseFirebaseConfigInput(rawStr) {
-            let trimmed = rawStr.trim();
-            // `const firebaseConfig = { ... };` 형태로 통째로 붙여넣은 경우 중괄호 부분만 추출
-            const firstBrace = trimmed.indexOf('{');
-            const lastBrace = trimmed.lastIndexOf('}');
-            if (firstBrace !== -1 && lastBrace !== -1 && lastBrace > firstBrace) {
-                trimmed = trimmed.slice(firstBrace, lastBrace + 1);
-            }
-
-            // 1차: 표준 JSON 파싱 시도
-            try {
-                return JSON.parse(trimmed);
-            } catch (e) {
-                // 2차: 따옴표 없는 JS 키(`apiKey: "..."`)를 JSON 형식으로 변환 후 파싱
-                try {
-                    const jsonified = trimmed
-                        .replace(/\/\/.*$/gm, '') // 한 줄 주석 제거
-                        .replace(/\/\*[\s\S]*?\*\//g, '') // 블록 주석 제거
-                        .replace(/([{,]\s*)([a-zA-Z0-9_]+)\s*:/g, '$1"$2":') // 키에 쌍따옴표 추가
-                        .replace(/'/g, '"') // 작은따옴표를 큰따옴표로
-                        .replace(/,\s*}/g, '}'); // 후행 쉼표 제거
-                    return JSON.parse(jsonified);
-                } catch (err2) {
-                    throw new Error('firebaseConfig 형식을 인식할 수 없습니다. 중괄호 { ... } 내용을 확인해 주세요.');
-                }
-            }
-        }
-
-        function autoConnectSavedCloud() {
-            try {
-                const saved = localStorage.getItem(CLOUD_CONF_KEY);
-                if (!saved) return;
-                const parsed = JSON.parse(saved);
-                if (parsed && parsed.config && parsed.syncKey && parsed.syncKey.length >= 8) {
-                    connectToFirebase(parsed.config, parsed.syncKey, true);
-                }
-            } catch (e) {
-                console.warn('저장된 클라우드 설정 로드 실패:', e);
-            }
-        }
-
-        function openCloudModal() {
-            const modal = document.getElementById('cloudModal');
-            const configInput = document.getElementById('firebaseConfigInput');
-            const keyInput = document.getElementById('syncKeyInput');
-            const disconnectBtn = document.getElementById('disconnectCloudBtn');
-
-            if (cloudState.config) {
-                configInput.value = JSON.stringify(cloudState.config, null, 2);
-            }
-            if (cloudState.syncKey) {
-                keyInput.value = cloudState.syncKey;
-            }
-            if (cloudState.connected) {
-                disconnectBtn.classList.remove('hidden');
-            } else {
-                disconnectBtn.classList.add('hidden');
-            }
-
-            modal.classList.remove('hidden');
-        }
-
-        function closeCloudModal() {
-            document.getElementById('cloudModal').classList.add('hidden');
-        }
-
-        function saveCloudSettings(event) {
-            event.preventDefault();
-            const rawConfig = document.getElementById('firebaseConfigInput').value;
-            const syncKey = document.getElementById('syncKeyInput').value.trim();
-
-            if (syncKey.length < 8) {
-                showToast('보안을 위해 동기화 비밀번호는 8글자 이상 입력해 주세요.', 'error');
-                return;
-            }
-
-            try {
-                const configObj = parseFirebaseConfigInput(rawConfig);
-                if (!configObj.apiKey || !configObj.projectId) {
-                    showToast('apiKey와 projectId가 포함된 올바른 firebaseConfig를 입력해 주세요.', 'error');
-                    return;
-                }
-
-                localStorage.setItem(CLOUD_CONF_KEY, JSON.stringify({ config: configObj, syncKey }));
-                connectToFirebase(configObj, syncKey, false);
-                closeCloudModal();
-            } catch (err) {
-                showToast(err.message, 'error');
-            }
-        }
-
-        function connectToFirebase(configObj, syncKey, isSilentAuto) {
-            if (typeof firebase === 'undefined') {
-                showToast('Firebase SDK를 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.', 'error');
-                return;
-            }
-
-            try {
-                // 기존 리스너 해제
-                if (cloudState.unsubscribe) {
-                    cloudState.unsubscribe();
-                    cloudState.unsubscribe = null;
-                }
-
-                // 기존 앱 인스턴스가 있으면 재사용 또는 재생성
-                let app;
-                if (firebase.apps && firebase.apps.length > 0) {
-                    app = firebase.apps[0];
-                    // 만약 projectId가 변경되었다면 새 이름으로 초기화
-                    if (app.options.projectId !== configObj.projectId) {
-                        app = firebase.initializeApp(configObj, 'work-app-' + Date.now());
-                    }
-                } else {
-                    app = firebase.initializeApp(configObj);
-                }
-
-                const db = firebase.firestore(app);
-                cloudState.config = configObj;
-                cloudState.syncKey = syncKey;
-                cloudState.db = db;
-                cloudState.syncing = true;
-                updateCloudBadgeUI();
-
-                const docRef = db.collection('work_dashboards').doc(syncKey);
-
-                // 실시간 양방향 구독 시작
-                cloudState.unsubscribe = docRef.onSnapshot((docSnap) => {
-                    cloudState.connected = true;
-                    cloudState.syncing = false;
-                    updateCloudBadgeUI();
-
-                    if (docSnap.exists) {
-                        const remoteData = docSnap.data();
-                        if (remoteData && Array.isArray(remoteData.categories)) {
-                            cloudState.isApplyingRemote = true;
-                            state.categories = remoteData.categories;
-                            state.history = Array.isArray(remoteData.history) ? remoteData.history : [];
-                            state.accounts = Array.isArray(remoteData.accounts) ? remoteData.accounts : [];
-                            saveLocalOnly();
-                            renderAll();
-                            cloudState.isApplyingRemote = false;
-                        }
-                    } else {
-                        // 클라우드에 문서가 처음 생성되는 경우 현재 로컬 데이터를 즉시 업로드
-                        pushToCloud();
-                        if (!isSilentAuto) {
-                            showToast('클라우드 금고가 생성되어 현재 데이터가 안전하게 동기화되었습니다.');
-                        }
-                    }
-                }, (error) => {
-                    console.error('Firestore 동기화 오류:', error);
-                    cloudState.connected = false;
-                    cloudState.syncing = false;
-                    updateCloudBadgeUI();
-                    showToast('클라우드 연결 오류: Firebase 규칙(Rules) 또는 설정값을 확인해 주세요.', 'error');
-                });
-
-                if (!isSilentAuto) {
-                    showToast('Firebase 클라우드 실시간 동기화가 연결되었습니다!');
-                }
-            } catch (e) {
-                console.error('Firebase 초기화 실패:', e);
-                cloudState.connected = false;
-                cloudState.syncing = false;
-                updateCloudBadgeUI();
-                showToast('Firebase 초기화 중 오류가 발생했습니다.', 'error');
-            }
-        }
-
-        function pushToCloud() {
-            if (!cloudState.db || !cloudState.syncKey) return;
-            const docRef = cloudState.db.collection('work_dashboards').doc(cloudState.syncKey);
-            docRef.set({
-                categories: state.categories,
-                history: state.history,
-                accounts: state.accounts,
-                updatedAt: new Date().toISOString()
-            }, { merge: true }).catch(err => {
-                console.error('클라우드 업로드 실패:', err);
-                showToast('클라우드 저장 중 일시적인 네트워크 오류가 발생했습니다.', 'error');
-            });
-        }
-
-        function disconnectCloud() {
-            if (cloudState.unsubscribe) {
-                cloudState.unsubscribe();
-                cloudState.unsubscribe = null;
-            }
-            cloudState.connected = false;
-            cloudState.syncing = false;
-            cloudState.syncKey = '';
-            localStorage.removeItem(CLOUD_CONF_KEY);
-            updateCloudBadgeUI();
-            closeCloudModal();
-            showToast('클라우드 연결이 해제되어 로컬 모드로 전환되었습니다.');
-        }
-
-        function updateCloudBadgeUI() {
-            const btn = document.getElementById('cloudSyncBtn');
-            const badge = document.getElementById('cloudStatusBadge');
-            if (!btn || !badge) return;
-
-            if (cloudState.connected) {
-                btn.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 text-xs sm:text-sm font-semibold rounded-lg border transition-colors cursor-pointer bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100';
-                badge.className = 'px-1.5 py-0.5 text-[10px] font-bold rounded bg-emerald-600 text-white';
-                badge.textContent = '클라우드 동기화됨';
-            } else if (cloudState.syncing) {
-                btn.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 text-xs sm:text-sm font-semibold rounded-lg border transition-colors cursor-pointer bg-amber-50 text-amber-800 border-amber-200';
-                badge.className = 'px-1.5 py-0.5 text-[10px] font-bold rounded bg-amber-500 text-white';
-                badge.textContent = '연결 중...';
-            } else {
-                btn.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 text-xs sm:text-sm font-semibold rounded-lg border transition-colors cursor-pointer bg-slate-100 text-slate-700 border-slate-300 hover:bg-slate-200/70';
-                badge.className = 'px-1.5 py-0.5 text-[10px] font-bold rounded bg-slate-200 text-slate-700';
-                badge.textContent = '로컬 모드';
-            }
-        }
-
-        // ---------------------------------------------------------------------
-        // 6. 메인 탭 전환 & 헤더 렌더링
-        // ---------------------------------------------------------------------
-        function switchMainTab(tab) {
-            state.activeMainTab = tab;
-            renderAll();
-        }
-
-        function renderAll() {
-            updateHeaderAndTabsUI();
-            if (state.activeMainTab === 'WORK') {
-                renderSummaryCards();
-                renderWorkFilterTabs();
-                renderDetailedCategories();
-            } else if (state.activeMainTab === 'HISTORY') {
-                renderHistoryView();
-            } else if (state.activeMainTab === 'ACCOUNTS') {
-                renderAccountCategoryTabs();
-                renderAccountsGrid();
-            }
-        }
-
-        function updateHeaderAndTabsUI() {
-            const now = new Date();
-            const days = ['일', '월', '화', '수', '목', '금', '토'];
-            const dateStr = `${now.getFullYear()}년 ${now.getMonth() + 1}월 ${now.getDate()}일 (${days[now.getDay()]})`;
-
-            let totalTasks = 0;
-            let completedTasks = 0;
-            state.categories.forEach(cat => {
-                totalTasks += cat.tasks.length;
-                completedTasks += cat.tasks.filter(t => t.completed).length;
-            });
-            const pct = totalTasks === 0 ? 0 : Math.round((completedTasks / totalTasks) * 100);
-
-            document.getElementById('headerMetaSummary').innerHTML = `
-                <span>${dateStr}</span>
-                <span class="text-slate-300">|</span>
-                <span class="font-semibold text-blue-600">진행률 ${pct}% (${completedTasks}/${totalTasks})</span>
-                <span class="text-slate-300">|</span>
-                <span class="font-medium text-slate-600">누적 실적 ${state.history.length}건</span>
-            `;
-
-            // 탭 카운트 뱃지
-            document.getElementById('badgeCountWork').textContent = state.categories.length;
-            document.getElementById('badgeCountHistory').textContent = state.history.length;
-            document.getElementById('badgeCountAccounts').textContent = state.accounts.length;
-
-            // 탭 활성 스타일 & 뷰 전환
-            const tabs = [
-                { key: 'WORK', btnId: 'tabBtnWork', viewId: 'viewWork' },
-                { key: 'HISTORY', btnId: 'tabBtnHistory', viewId: 'viewHistory' },
-                { key: 'ACCOUNTS', btnId: 'tabBtnAccounts', viewId: 'viewAccounts' }
-            ];
-
-            tabs.forEach(t => {
-                const btn = document.getElementById(t.btnId);
-                const view = document.getElementById(t.viewId);
-                if (state.activeMainTab === t.key) {
-                    btn.className = 'inline-flex items-center gap-2 py-3 px-1 border-b-2 border-blue-600 text-sm font-bold text-blue-600 whitespace-nowrap transition-colors cursor-pointer';
-                    view.classList.remove('hidden');
-                } else {
-                    btn.className = 'inline-flex items-center gap-2 py-3 px-1 border-b-2 border-transparent text-sm font-medium text-slate-500 hover:text-slate-800 hover:border-slate-300 whitespace-nowrap transition-colors cursor-pointer';
-                    view.classList.add('hidden');
-                }
-            });
-
-            // 보고용 모드 UI 제어
-            const isReport = state.reportMode;
-            const badge = document.getElementById('reportModeBadge');
-            const toggleBtn = document.getElementById('toggleReportModeBtn');
-            const toggleText = document.getElementById('toggleReportModeText');
-            const utilityControls = document.getElementById('utilityControls');
-            const cloudSyncBtn = document.getElementById('cloudSyncBtn');
-            const addCatBox = document.getElementById('addCategoryBtnBox');
-            const resetSampleBtn = document.getElementById('resetSampleBtn');
-
-            if (isReport) {
-                badge.classList.remove('hidden');
-                toggleBtn.classList.remove('bg-blue-600', 'hover:bg-blue-700');
-                toggleBtn.classList.add('bg-slate-800', 'hover:bg-slate-900');
-                toggleText.textContent = '실무 편집 복귀';
-                utilityControls.classList.add('hidden');
-                cloudSyncBtn.classList.add('hidden');
-                if (addCatBox) addCatBox.classList.add('hidden');
-                if (resetSampleBtn) resetSampleBtn.classList.add('hidden');
-            } else {
-                badge.classList.add('hidden');
-                toggleBtn.classList.remove('bg-slate-800', 'hover:bg-slate-900');
-                toggleBtn.classList.add('bg-blue-600', 'hover:bg-blue-700');
-                toggleText.textContent = '보고용 모드';
-                utilityControls.classList.remove('hidden');
-                cloudSyncBtn.classList.remove('hidden');
-                if (addCatBox) addCatBox.classList.remove('hidden');
-                if (resetSampleBtn) resetSampleBtn.classList.remove('hidden');
-            }
-        }
-
-        function toggleReportMode() {
-            state.reportMode = !state.reportMode;
-            if (state.reportMode && state.activeMainTab !== 'WORK') {
-                state.activeMainTab = 'WORK';
-            }
-            renderAll();
-            showToast(state.reportMode ? '보고용 프레젠테이션 모드로 전환되었습니다.' : '실무 편집 모드로 전환되었습니다.');
-        }
-
-        function toggleHideCompleted() {
-            state.hideCompleted = document.getElementById('hideCompletedCheckbox').checked;
-            renderDetailedCategories();
-        }
-
-        // ---------------------------------------------------------------------
-        // 7. TAB 1: 업무 보고 및 투두 (시작일/완료일 + 자동 히스토리 스냅샷 + 복사)
-        // ---------------------------------------------------------------------
-        function renderSummaryCards() {
-            const grid = document.getElementById('summaryCardsGrid');
-            grid.innerHTML = '';
-
-            state.categories.forEach((cat, idx) => {
-                const total = cat.tasks.length;
-                const done = cat.tasks.filter(t => t.completed).length;
-                const pct = total === 0 ? 0 : Math.round((done / total) * 100);
-                const isSelected = state.activeWorkFilter === cat.id;
-
-                const card = document.createElement('div');
-                card.className = `group relative bg-white rounded-xl border transition-all duration-200 p-5 flex flex-col justify-between cursor-pointer ${
-                    isSelected
-                        ? 'border-blue-500 ring-2 ring-blue-100 shadow-sm'
-                        : 'border-slate-200 hover:border-blue-300 hover:shadow-md'
-                }`;
-
-                card.onclick = (e) => {
-                    if (e.target.closest('button')) return;
-                    selectWorkFilter(cat.id, true);
-                };
-
-                const editBtns = state.reportMode ? '' : `
-                    <div class="flex items-center gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
-                        <button type="button" onclick="openCategoryModal('${cat.id}')" title="대분류 수정" class="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors cursor-pointer">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path>
-                            </svg>
-                        </button>
-                        <button type="button" onclick="confirmDeleteCategory('${cat.id}')" title="대분류 삭제" class="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
-                            </svg>
-                        </button>
-                    </div>
-                `;
-
-                card.innerHTML = `
-                    <div>
-                        <div class="flex items-start justify-between gap-2 mb-2.5">
-                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-100">
-                                영역 0${idx + 1}
-                            </span>
-                            ${editBtns}
-                        </div>
-                        <h3 class="text-base sm:text-lg font-bold text-slate-900 group-hover:text-blue-700 transition-colors mb-1.5">
-                            ${escapeHtml(cat.title)}
-                        </h3>
-                        <p class="text-xs sm:text-sm text-slate-600 leading-relaxed mb-4">
-                            ${escapeHtml(cat.role)}
-                        </p>
-                    </div>
-
-                    <div class="pt-3 border-t border-slate-100">
-                        <div class="flex items-center justify-between text-xs mb-1.5">
-                            <span class="font-medium text-slate-500">세부 실행 진행률</span>
-                            <span class="font-bold ${pct === 100 && total > 0 ? 'text-emerald-600' : 'text-blue-600'}">
-                                ${done}/${total} 완료 · ${pct}%
-                            </span>
-                        </div>
-                        <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
-                            <div class="h-full rounded-full transition-all duration-300 ${pct === 100 && total > 0 ? 'bg-emerald-500' : 'bg-blue-600'}" style="width: ${pct}%"></div>
-                        </div>
-                    </div>
-                `;
-                grid.appendChild(card);
-            });
-        }
-
-        function renderWorkFilterTabs() {
-            const container = document.getElementById('workFilterTabs');
-            container.innerHTML = '';
-
-            const allBtn = document.createElement('button');
-            allBtn.type = 'button';
-            allBtn.className = `px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-lg whitespace-nowrap transition-colors cursor-pointer ${
-                state.activeWorkFilter === 'ALL'
-                    ? 'bg-blue-600 text-white shadow-2xs'
-                    : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200'
-            }`;
-            allBtn.textContent = `전체 보기 (${state.categories.length})`;
-            allBtn.onclick = () => selectWorkFilter('ALL', false);
-            container.appendChild(allBtn);
-
-            state.categories.forEach((cat, idx) => {
-                const btn = document.createElement('button');
-                btn.type = 'button';
-                const active = state.activeWorkFilter === cat.id;
-                btn.className = `px-3.5 py-2 text-xs sm:text-sm font-medium rounded-lg whitespace-nowrap transition-colors cursor-pointer ${
-                    active
-                        ? 'bg-blue-600 text-white font-semibold shadow-2xs'
-                        : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200'
-                }`;
-                btn.textContent = `0${idx + 1}. ${cat.title}`;
-                btn.onclick = () => selectWorkFilter(cat.id, false);
-                container.appendChild(btn);
-            });
-        }
-
-        function selectWorkFilter(filterId, shouldScroll) {
-            state.activeWorkFilter = filterId;
-            renderSummaryCards();
-            renderWorkFilterTabs();
-            renderDetailedCategories();
-            if (shouldScroll) {
-                const sec = document.getElementById('todoListSection');
-                if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            }
-        }
-
-        function getFreqBadgeStyle(freq) {
-            switch (freq) {
-                case '상시': return 'bg-slate-100 text-slate-700 border-slate-200';
-                case '주간': return 'bg-blue-50 text-blue-700 border-blue-200';
-                case '월간': return 'bg-indigo-50 text-indigo-700 border-indigo-200';
-                case '프로젝트': return 'bg-amber-50 text-amber-700 border-amber-200';
-                default: return 'bg-slate-100 text-slate-700 border-slate-200';
-            }
-        }
-
-        function renderDetailedCategories() {
-            const container = document.getElementById('detailedCategoriesContainer');
-            container.innerHTML = '';
-
-            const targets = state.activeWorkFilter === 'ALL'
-                ? state.categories
-                : state.categories.filter(c => c.id === state.activeWorkFilter);
-
-            if (targets.length === 0) {
-                container.innerHTML = `<div class="bg-white rounded-xl border border-slate-200 p-8 text-center text-slate-500 text-sm">등록된 대분류가 없습니다.</div>`;
-                return;
-            }
-
-            const defaultDate = getTodayStr();
-
-            targets.forEach(cat => {
-                const origIdx = state.categories.findIndex(c => c.id === cat.id);
-                const visibleTasks = state.hideCompleted ? cat.tasks.filter(t => !t.completed) : cat.tasks;
-
-                const card = document.createElement('div');
-                card.className = 'bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden';
-
-                const resetChecksBtn = state.reportMode ? '' : `
-                    <button type="button" onclick="confirmResetCategoryChecks('${cat.id}')" title="완료된 히스토리 기록은 보존한 채 다음 주기를 위해 체크박스와 메모만 초기화합니다" class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-600 bg-slate-50 hover:bg-blue-50 hover:text-blue-700 border border-slate-200 hover:border-blue-200 rounded-lg transition-colors cursor-pointer shrink-0">
-                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
-                        </svg>
-                        체크 초기화
-                    </button>
-                `;
-
-                let tasksHtml = '';
-                if (visibleTasks.length === 0) {
-                    tasksHtml = `<div class="py-6 px-5 text-center text-xs sm:text-sm text-slate-400">${cat.tasks.length > 0 ? '모든 항목이 완료되어 숨김 처리되었습니다.' : '등록된 세부 업무가 없습니다. 아래에서 새 할 일을 추가해 보세요.'}</div>`;
-                } else {
-                    tasksHtml = `<ul class="divide-y divide-slate-100">`;
-                    visibleTasks.forEach(task => {
-                        const badgeClass = getFreqBadgeStyle(task.freq);
-                        const sDate = task.startDate || defaultDate;
-                        const cDate = task.completedDate || '';
-
-                        const freqHtml = state.reportMode
-                            ? `<span class="inline-flex items-center justify-center px-2 py-0.5 text-xs font-semibold rounded border ${badgeClass} shrink-0">${escapeHtml(task.freq)}</span>`
-                            : `<select onchange="updateTaskFreq('${cat.id}', '${task.id}', this.value)" aria-label="주기 선택" class="px-2 py-1 text-xs font-semibold rounded border ${badgeClass} focus:outline-none focus:ring-1 focus:ring-blue-500 cursor-pointer shrink-0">
-                                <option value="상시" ${task.freq === '상시' ? 'selected' : ''}>상시</option>
-                                <option value="주간" ${task.freq === '주간' ? 'selected' : ''}>주간</option>
-                                <option value="월간" ${task.freq === '월간' ? 'selected' : ''}>월간</option>
-                                <option value="프로젝트" ${task.freq === '프로젝트' ? 'selected' : ''}>프로젝트</option>
-                               </select>`;
-
-                        const datesHtml = state.reportMode
-                            ? `<div class="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
-                                <span>시작: ${escapeHtml(sDate)}</span>
-                                ${task.completed && cDate ? `<span class="text-emerald-600 font-semibold">· 완료: ${escapeHtml(cDate)}</span>` : ''}
-                               </div>`
-                            : `<div class="flex flex-wrap items-center gap-2 text-[11px] text-slate-500 mt-1">
-                                <label class="inline-flex items-center gap-1 bg-slate-50 px-1.5 py-0.5 rounded border border-slate-200/80">
-                                    <span class="text-slate-400">시작:</span>
-                                    <input type="date" value="${escapeHtml(sDate)}" onchange="updateTaskStartDate('${cat.id}', '${task.id}', this.value)" class="bg-transparent text-slate-600 font-medium focus:outline-none cursor-pointer">
-                                </label>
-                                ${task.completed && cDate ? `
-                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 font-semibold border border-emerald-200/80">
-                                        완료: ${escapeHtml(cDate)}
-                                    </span>
-                                ` : ''}
-                               </div>`;
-
-                        const memoHtml = state.reportMode
-                            ? (task.memo ? `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-blue-50/70 text-blue-800 text-xs font-medium border border-blue-100">📌 ${escapeHtml(task.memo)}</span>` : '')
-                            : `<input type="text"
-                                value="${escapeHtml(task.memo || '')}"
-                                onchange="updateTaskMemo('${cat.id}', '${task.id}', this.value)"
-                                placeholder="실적 메모 (예: 245호 발행 완료)"
-                                class="w-full sm:w-56 px-2.5 py-1.5 text-xs text-slate-700 bg-slate-50 hover:bg-slate-100/80 focus:bg-white border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors">`;
-
-                        const actionBtnsHtml = state.reportMode ? '' : `
-                            <div class="flex items-center gap-1 shrink-0">
-                                <button type="button" onclick="duplicateTask('${cat.id}', '${task.id}')" title="항목 복제 (오늘 시작일로 새 항목 생성)" class="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium text-slate-500 hover:text-blue-600 bg-slate-50 hover:bg-blue-50 border border-slate-200 rounded transition-colors cursor-pointer">
-                                    복사
-                                </button>
-                                <button type="button" onclick="deleteTask('${cat.id}', '${task.id}')" title="항목 삭제" class="p-1.5 text-slate-300 hover:text-red-500 hover:bg-red-50 rounded-md transition-colors cursor-pointer">
-                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path>
-                                    </svg>
-                                </button>
-                            </div>
-                        `;
-
-                        tasksHtml += `
-                            <li class="p-3.5 sm:px-5 hover:bg-slate-50/70 transition-colors flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-                                <div class="flex items-start gap-3 flex-1 min-w-0">
-                                    <input type="checkbox"
-                                        ${task.completed ? 'checked' : ''}
-                                        onchange="toggleTask('${cat.id}', '${task.id}')"
-                                        class="custom-checkbox mt-0.5"
-                                        aria-label="${escapeHtml(task.title)} 완료 체크">
-                                    <div class="flex-1 min-w-0">
-                                        <div class="flex flex-wrap items-center gap-2">
-                                            ${freqHtml}
-                                            <span class="text-sm font-medium leading-snug break-keep ${task.completed ? 'line-through text-slate-400' : 'text-slate-800'}">
-                                                ${escapeHtml(task.title)}
-                                            </span>
-                                        </div>
-                                        ${datesHtml}
-                                    </div>
-                                </div>
-
-                                <div class="flex flex-wrap items-center justify-end gap-2 pl-8 lg:pl-0 shrink-0">
-                                    ${memoHtml}
-                                    ${actionBtnsHtml}
-                                </div>
-                            </li>
-                        `;
-                    });
-                    tasksHtml += `</ul>`;
-                }
-
-                const addTaskFormHtml = state.reportMode ? '' : `
-                    <form onsubmit="addTask(event, '${cat.id}')" class="bg-slate-50/80 border-t border-slate-200/80 p-3.5 sm:px-5 flex flex-col lg:flex-row items-stretch lg:items-center gap-2">
-                        <div class="flex items-center gap-2">
-                            <select name="freq" aria-label="새 업무 주기" class="px-2.5 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
-                                <option value="상시">상시</option>
-                                <option value="주간" selected>주간</option>
-                                <option value="월간">월간</option>
-                                <option value="프로젝트">프로젝트</option>
-                            </select>
-                            <input type="date" name="startDate" value="${defaultDate}" title="시작일" class="px-2.5 py-2 text-xs text-slate-700 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
-                        </div>
-                        <input type="text" name="title" required placeholder="새로운 세부 업무 내용을 입력하세요..." class="flex-1 px-3 py-2 text-xs sm:text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
-                        <input type="text" name="memo" placeholder="실적 메모 (선택)" class="lg:w-48 px-3 py-2 text-xs sm:text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
-                        <button type="submit" class="inline-flex items-center justify-center gap-1 px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg shadow-2xs transition-colors cursor-pointer shrink-0">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"></path>
-                            </svg>
-                            추가
-                        </button>
-                    </form>
-                `;
-
-                card.innerHTML = `
-                    <div class="bg-slate-50/60 px-5 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                        <div>
-                            <div class="flex items-center gap-2">
-                                <span class="text-xs font-bold text-blue-600 bg-blue-100/80 px-2 py-0.5 rounded">0${origIdx + 1}</span>
-                                <h3 class="text-base font-bold text-slate-900">${escapeHtml(cat.title)}</h3>
-                            </div>
-                            <p class="text-xs text-slate-500 mt-1">${escapeHtml(cat.role)}</p>
-                        </div>
-                        <div class="flex items-center gap-2">
-                            ${resetChecksBtn}
-                        </div>
-                    </div>
-                    ${tasksHtml}
-                    ${addTaskFormHtml}
-                `;
-                container.appendChild(card);
-            });
-        }
-
-        // 체크박스 토글 -> 완료 시 영구 실적 히스토리에 자동 스냅샷 저장
-        function toggleTask(catId, taskId) {
-            const cat = state.categories.find(c => c.id === catId);
-            if (!cat) return;
-            const task = cat.tasks.find(t => t.id === taskId);
-            if (!task) return;
-
-            task.completed = !task.completed;
-
-            if (task.completed) {
-                const todayStr = getTodayStr();
-                task.completedDate = todayStr;
-                const histId = 'h-' + Date.now() + '-' + Math.random().toString(36).substr(2, 4);
-                task.lastHistoryId = histId;
-
-                // 영구 실적 히스토리에 불변 스냅샷 추가 (최신순 맨 위)
-                state.history.unshift({
-                    id: histId,
-                    categoryId: cat.id,
-                    categoryName: cat.title,
-                    tag: task.freq,
-                    title: task.title,
-                    startDate: task.startDate || todayStr,
-                    completedDate: todayStr,
-                    memo: task.memo || ''
-                });
-
-                showToast('완료 처리 및 [실적 히스토리]에 자동 기록되었습니다.');
-            } else {
-                // 체크 해제 시 히스토리는 절대 삭제하지 않고 보존 (기록 유실 방지)
-                task.completedDate = '';
-                task.lastHistoryId = null;
-                showToast('체크가 해제되었습니다. (기존 히스토리 기록은 안전하게 보존됩니다.)');
-            }
-
-            persistData();
-            renderAll();
-        }
-
-        function addTask(event, catId) {
-            event.preventDefault();
-            const form = event.target;
-            const freq = form.freq.value;
-            const startDate = form.startDate.value || getTodayStr();
-            const title = form.title.value.trim();
-            const memo = form.memo.value.trim();
-            if (!title) return;
-
-            const cat = state.categories.find(c => c.id === catId);
-            if (!cat) return;
-
-            cat.tasks.push({
-                id: 't-' + Date.now() + '-' + Math.random().toString(36).substr(2, 4),
-                freq,
-                title,
-                startDate,
-                completedDate: '',
-                memo,
-                completed: false,
-                lastHistoryId: null
-            });
-
-            persistData();
-            renderAll();
-            showToast('세부 업무 항목이 추가되었습니다.');
-        }
-
-        function duplicateTask(catId, taskId) {
-            const cat = state.categories.find(c => c.id === catId);
-            if (!cat) return;
-            const idx = cat.tasks.findIndex(t => t.id === taskId);
-            if (idx === -1) return;
-
-            const orig = cat.tasks[idx];
-            const cloned = {
-                id: 't-' + Date.now() + '-' + Math.random().toString(36).substr(2, 4),
-                freq: orig.freq,
-                title: orig.title,
-                startDate: getTodayStr(),
-                completedDate: '',
-                memo: orig.memo || '',
-                completed: false,
-                lastHistoryId: null
-            };
-
-            cat.tasks.splice(idx + 1, 0, cloned);
-            persistData();
-            renderAll();
-            showToast('업무 항목이 오늘 시작일로 복제되었습니다.');
-        }
-
-        function updateTaskFreq(catId, taskId, newFreq) {
-            const cat = state.categories.find(c => c.id === catId);
-            const task = cat?.tasks.find(t => t.id === taskId);
-            if (!task) return;
-            task.freq = newFreq;
-            persistData();
-            renderDetailedCategories();
-        }
-
-        function updateTaskStartDate(catId, taskId, newDate) {
-            const cat = state.categories.find(c => c.id === catId);
-            const task = cat?.tasks.find(t => t.id === taskId);
-            if (!task || !newDate) return;
-            task.startDate = newDate;
-
-            // 이미 완료된 상태라면 연결된 히스토리 시작일도 함께 동기화
-            if (task.completed && task.lastHistoryId) {
-                const hItem = state.history.find(h => h.id === task.lastHistoryId);
-                if (hItem) hItem.startDate = newDate;
-            }
-            persistData();
-            showToast('시작일이 수정되었습니다.');
-        }
-
-        function updateTaskMemo(catId, taskId, newMemo) {
-            const cat = state.categories.find(c => c.id === catId);
-            const task = cat?.tasks.find(t => t.id === taskId);
-            if (!task) return;
-            const trimmed = newMemo.trim();
-            task.memo = trimmed;
-
-            // 체크 완료 직후 메모를 수정하면 해당 히스토리 스냅샷의 메모도 함께 최신화
-            if (task.completed && task.lastHistoryId) {
-                const hItem = state.history.find(h => h.id === task.lastHistoryId);
-                if (hItem) hItem.memo = trimmed;
-            }
-
-            persistData();
-            showToast('실적 메모가 저장되었습니다.');
-        }
-
-        function deleteTask(catId, taskId) {
-            const cat = state.categories.find(c => c.id === catId);
-            if (!cat) return;
-            cat.tasks = cat.tasks.filter(t => t.id !== taskId);
-            persistData();
-            renderAll();
-            showToast('항목이 삭제되었습니다. (완료된 실적 히스토리는 유지됩니다.)');
-        }
-
-        function confirmResetCategoryChecks(catId) {
-            const cat = state.categories.find(c => c.id === catId);
-            if (!cat) return;
-
-            openConfirmModal(
-                '반복 업무 체크 초기화',
-                `[${cat.title}] 영역의 체크박스와 메모 칸을 다음 주기를 위해 비우시겠습니까? (이미 [실적 히스토리]에 기록된 과거 완료 내역은 모두 안전하게 보존됩니다.)`,
-                () => {
-                    const todayStr = getTodayStr();
-                    cat.tasks.forEach(t => {
-                        t.completed = false;
-                        t.completedDate = '';
-                        t.startDate = todayStr;
-                        t.memo = '';
-                        t.lastHistoryId = null;
-                    });
-                    persistData();
-                    renderAll();
-                    showToast(`[${cat.title}] 다음 주기를 위해 초기화되었습니다.`);
-                }
-            );
-        }
-
-        // 대분류 추가/수정/삭제
-        function openCategoryModal(catId = null) {
-            const modal = document.getElementById('categoryModal');
-            const titleEl = document.getElementById('categoryModalTitle');
-            const idInput = document.getElementById('editCategoryId');
-            const nameInput = document.getElementById('categoryNameInput');
-            const roleInput = document.getElementById('categoryRoleInput');
-
-            if (catId) {
-                const cat = state.categories.find(c => c.id === catId);
-                if (!cat) return;
-                titleEl.textContent = '대분류 정보 수정';
-                idInput.value = cat.id;
-                nameInput.value = cat.title;
-                roleInput.value = cat.role;
-            } else {
-                titleEl.textContent = '새 업무 대분류 추가';
-                idInput.value = '';
-                nameInput.value = '';
-                roleInput.value = '';
-            }
-            modal.classList.remove('hidden');
-            nameInput.focus();
-        }
-
-        function closeCategoryModal() { document.getElementById('categoryModal').classList.add('hidden'); }
-
-        function saveCategory(event) {
-            event.preventDefault();
-            const id = document.getElementById('editCategoryId').value;
-            const title = document.getElementById('categoryNameInput').value.trim();
-            const role = document.getElementById('categoryRoleInput').value.trim();
-            if (!title || !role) return;
-
-            if (id) {
-                const cat = state.categories.find(c => c.id === id);
-                if (cat) {
-                    cat.title = title;
-                    cat.role = role;
-                    showToast('대분류가 수정되었습니다.');
-                }
-            } else {
-                state.categories.push({ id: 'cat-' + Date.now(), title, role, tasks: [] });
-                showToast('새 대분류가 추가되었습니다.');
-            }
-            persistData();
-            closeCategoryModal();
-            renderAll();
-        }
-
-        function confirmDeleteCategory(catId) {
-            const cat = state.categories.find(c => c.id === catId);
-            if (!cat) return;
-
-            openConfirmModal(
-                '대분류 삭제',
-                `[${cat.title}] 대분류와 하위의 투두 항목 ${cat.tasks.length}개를 삭제하시겠습니까? (실적 히스토리 기록은 유지됩니다.)`,
-                () => {
-                    state.categories = state.categories.filter(c => c.id !== catId);
-                    if (state.activeWorkFilter === catId) state.activeWorkFilter = 'ALL';
-                    persistData();
-                    renderAll();
-                    showToast('대분류가 삭제되었습니다.');
-                }
-            );
-        }
-
-        function copyReportSummary() {
-            const now = new Date();
-            const dateStr = `${now.getFullYear()}.${String(now.getMonth() + 1).padStart(2, '0')}.${String(now.getDate()).padStart(2, '0')}`;
-            let lines = [`[담당 업무 현황 보고 - ${dateStr}]`, ''];
-
-            state.categories.forEach((cat, idx) => {
-                const total = cat.tasks.length;
-                const done = cat.tasks.filter(t => t.completed).length;
-                const pct = total === 0 ? 0 : Math.round((done / total) * 100);
-
-                lines.push(`${idx + 1}. ${cat.title} (진행률: ${pct}% | ${done}/${total})`);
-                lines.push(`   - 핵심 역할: ${cat.role}`);
-                cat.tasks.forEach(t => {
-                    const statusMark = t.completed ? '완료' : '진행중';
-                    const memoStr = t.memo ? ` (${t.memo})` : '';
-                    lines.push(`   · [${t.freq}/${statusMark}] ${t.title}${memoStr}`);
-                });
-                lines.push('');
-            });
-
-            copyToClipboard(lines.join('\n').trim(), '보고용 업무 요약 텍스트가 복사되었습니다.');
-        }
-
-        // ---------------------------------------------------------------------
-        // 8. TAB 2: 실적 히스토리 (영구 아카이브, 경력기술서 요약, 퇴사용 CSV)
-        // ---------------------------------------------------------------------
-        function renderHistoryView() {
-            populateHistoryFilters();
-
-            const monthVal = document.getElementById('historyMonthFilter').value;
-            const catVal = document.getElementById('historyCategoryFilter').value;
-            const query = document.getElementById('historySearchInput').value.trim().toLowerCase();
-
-            const filtered = state.history.filter(item => {
-                if (monthVal !== 'ALL' && !(item.completedDate || '').startsWith(monthVal)) return false;
-                if (catVal !== 'ALL' && item.categoryName !== catVal) return false;
-                if (query) {
-                    const matchTitle = (item.title || '').toLowerCase().includes(query);
-                    const matchMemo = (item.memo || '').toLowerCase().includes(query);
-                    const matchCat = (item.categoryName || '').toLowerCase().includes(query);
-                    if (!matchTitle && !matchMemo && !matchCat) return false;
-                }
-                return true;
-            });
-
-            // 1) 통계 카드 렌더링
-            const statsBar = document.getElementById('historyStatsBar');
-            const catCounts = {};
-            filtered.forEach(h => {
-                catCounts[h.categoryName] = (catCounts[h.categoryName] || 0) + 1;
-            });
-            const topCatEntry = Object.entries(catCounts).sort((a, b) => b[1] - a[1])[0];
-
-            statsBar.innerHTML = `
-                <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs">
-                    <p class="text-xs font-medium text-slate-500">조회된 누적 완료 실적</p>
-                    <p class="text-2xl font-bold text-blue-600 mt-1">${filtered.length}<span class="text-sm font-medium text-slate-500 ml-1">건</span></p>
-                </div>
-                <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs">
-                    <p class="text-xs font-medium text-slate-500">전체 영구 아카이브 총계</p>
-                    <p class="text-2xl font-bold text-slate-900 mt-1">${state.history.length}<span class="text-sm font-medium text-slate-500 ml-1">건</span></p>
-                </div>
-                <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs sm:col-span-2">
-                    <p class="text-xs font-medium text-slate-500">최다 수행 업무 영역</p>
-                    <p class="text-base sm:text-lg font-bold text-slate-900 mt-1.5 truncate">
-                        ${topCatEntry ? `${escapeHtml(topCatEntry[0])} (${topCatEntry[1]}건 완료)` : '기록 없음'}
-                    </p>
-                </div>
-            `;
-
-            // 2) 테이블 본문 렌더링
-            const tbody = document.getElementById('historyTableBody');
-            tbody.innerHTML = '';
-
-            if (filtered.length === 0) {
-                tbody.innerHTML = `
-                    <tr>
-                        <td colspan="6" class="py-10 px-4 text-center text-slate-400 text-sm">
-                            조건에 해당하는 완료 실적 기록이 없습니다. [업무 보고 및 투두] 탭에서 할 일을 체크하면 자동으로 이곳에 쌓입니다.
-                        </td>
-                    </tr>
-                `;
-                return;
-            }
-
-            filtered.forEach(item => {
-                const badgeClass = getFreqBadgeStyle(item.tag);
-                const tr = document.createElement('tr');
-                tr.className = 'hover:bg-slate-50/80 transition-colors';
-                tr.innerHTML = `
-                    <td class="py-3 px-4 whitespace-nowrap font-mono text-xs text-slate-600">
-                        <span class="text-slate-400">${escapeHtml(item.startDate || '-')}</span>
-                        <span class="mx-1 text-slate-300">→</span>
-                        <span class="font-bold text-blue-700">${escapeHtml(item.completedDate || '-')}</span>
-                    </td>
-                    <td class="py-3 px-4 whitespace-nowrap">
-                        <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-slate-100 text-slate-700">
-                            ${escapeHtml(item.categoryName)}
-                        </span>
-                    </td>
-                    <td class="py-3 px-4 whitespace-nowrap">
-                        <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold border ${badgeClass}">
-                            ${escapeHtml(item.tag)}
-                        </span>
-                    </td>
-                    <td class="py-3 px-4 font-medium text-slate-800">
-                        ${escapeHtml(item.title)}
-                    </td>
-                    <td class="py-3 px-4 text-xs text-blue-800">
-                        ${item.memo ? `<span class="bg-blue-50 px-2 py-1 rounded border border-blue-100 inline-block">${escapeHtml(item.memo)}</span>` : '<span class="text-slate-300">-</span>'}
-                    </td>
-                    <td class="py-3 px-4 text-right whitespace-nowrap">
-                        <button type="button" onclick="confirmDeleteHistory('${item.id}')" title="이 기록 삭제" class="p-1 text-slate-300 hover:text-red-500 rounded transition-colors cursor-pointer">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
-                            </svg>
-                        </button>
-                    </td>
-                `;
-                tbody.appendChild(tr);
-            });
-        }
-
-        function populateHistoryFilters() {
-            const monthSelect = document.getElementById('historyMonthFilter');
-            const catSelect = document.getElementById('historyCategoryFilter');
-            const prevMonth = monthSelect.value;
-            const prevCat = catSelect.value;
-
-            const months = new Set();
-            const cats = new Set();
-            state.history.forEach(h => {
-                if (h.completedDate && h.completedDate.length >= 7) {
-                    months.add(h.completedDate.slice(0, 7));
-                }
-                if (h.categoryName) cats.add(h.categoryName);
-            });
-
-            monthSelect.innerHTML = `<option value="ALL">전체 기간 (${state.history.length}건)</option>`;
-            Array.from(months).sort().reverse().forEach(m => {
-                const opt = document.createElement('option');
-                opt.value = m;
-                opt.textContent = `${m} 완료분`;
-                monthSelect.appendChild(opt);
-            });
-            if (Array.from(months).includes(prevMonth)) monthSelect.value = prevMonth;
-
-            catSelect.innerHTML = `<option value="ALL">전체 대분류</option>`;
-            Array.from(cats).forEach(c => {
-                const opt = document.createElement('option');
-                opt.value = c;
-                opt.textContent = c;
-                catSelect.appendChild(opt);
-            });
-            if (Array.from(cats).includes(prevCat)) catSelect.value = prevCat;
-        }
-
-        function confirmDeleteHistory(histId) {
-            openConfirmModal(
-                '실적 히스토리 삭제',
-                '선택한 완료 기록을 영구 히스토리에서 삭제하시겠습니까?',
-                () => {
-                    state.history = state.history.filter(h => h.id !== histId);
-                    persistData();
-                    renderAll();
-                    showToast('히스토리 기록이 삭제되었습니다.');
-                }
-            );
-        }
-
-        // 경력기술서 요약 자동 집계 복사
-        function copyResumeSummary() {
-            if (state.history.length === 0) {
-                showToast('집계할 완료 실적 기록이 없습니다.', 'error');
-                return;
-            }
-
-            const grouped = {};
-            state.history.forEach(h => {
-                if (!grouped[h.categoryName]) grouped[h.categoryName] = [];
-                grouped[h.categoryName].push(h);
-            });
-
-            const dates = state.history.map(h => h.completedDate).filter(Boolean).sort();
-            const periodStr = dates.length > 0 ? `${dates[0]} ~ ${dates[dates.length - 1]}` : '';
-
-            let lines = [
-                `[주요 업무 수행 실적 요약 (${periodStr} | 총 ${state.history.length}건)]`,
-                ''
-            ];
-
-            Object.entries(grouped).forEach(([catName, items], idx) => {
-                lines.push(`■ ${idx + 1}. ${catName} (총 ${items.length}회 수행)`);
-                // 주요 실적 메모가 있는 항목 우선 추출 (최대 5개)
-                const notable = items.filter(i => i.memo).slice(0, 5);
-                const uniqueTitles = Array.from(new Set(items.map(i => i.title))).slice(0, 4);
-
-                lines.push(`  - 핵심 수행 과업: ${uniqueTitles.join(', ')}`);
-                if (notable.length > 0) {
-                    lines.push(`  - 주요 정량·정성 성과:`);
-                    notable.forEach(n => {
-                        lines.push(`    · [${n.completedDate}] ${n.title} → ${n.memo}`);
-                    });
-                }
-                lines.push('');
-            });
-
-            copyToClipboard(lines.join('\n').trim(), '경력기술서용 실적 요약이 클립보드에 복사되었습니다.');
-        }
-
-        // 퇴사용 UTF-8 BOM CSV 다운로드
-        function exportHistoryCSV() {
-            if (state.history.length === 0) {
-                showToast('다운로드할 완료 실적 기록이 없습니다.', 'error');
-                return;
-            }
-
-            const headers = ['완료일', '시작일', '대분류', '주기', '업무내용', '실적메모'];
-            const escapeCSV = (val) => `"${String(val || '').replace(/"/g, '""')}"`;
-
-            const rows = state.history.map(item => [
-                escapeCSV(item.completedDate),
-                escapeCSV(item.startDate),
-                escapeCSV(item.categoryName),
-                escapeCSV(item.tag),
-                escapeCSV(item.title),
-                escapeCSV(item.memo)
-            ].join(','));
-
-            // 엑셀에서 한글 깨짐 방지를 위한 UTF-8 BOM(\uFEFF) 추가
-            const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\r\n');
-            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-            const url = URL.createObjectURL(blob);
-
-            const dateTag = getTodayStr().replace(/-/g, '');
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = `업무실적_히스토리_추출_${dateTag}.csv`;
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            URL.revokeObjectURL(url);
-
-            showToast('퇴사·포트폴리오용 실적 CSV 파일이 다운로드되었습니다.');
-        }
-
-        // ---------------------------------------------------------------------
-        // 9. TAB 3: 계정 · 담당자 관리
-        // ---------------------------------------------------------------------
-        const ACCOUNT_CATEGORIES = ['ALL', '광고·마케팅', '파트너사 포털', '이커머스·채널', '기타·사내'];
-
-        function renderAccountCategoryTabs() {
-            const container = document.getElementById('accountCategoryTabs');
-            container.innerHTML = '';
-
-            ACCOUNT_CATEGORIES.forEach(cat => {
-                const count = cat === 'ALL' ? state.accounts.length : state.accounts.filter(a => a.category === cat).length;
-                const btn = document.createElement('button');
-                btn.type = 'button';
-                const active = state.activeAccountFilter === cat;
-                btn.className = `px-3 py-1.5 text-xs sm:text-sm font-medium rounded-lg whitespace-nowrap transition-colors cursor-pointer ${
-                    active ? 'bg-blue-600 text-white font-semibold shadow-2xs' : 'bg-slate-100 text-slate-600 hover:bg-slate-200/70'
-                }`;
-                btn.textContent = `${cat === 'ALL' ? '전체' : cat} (${count})`;
-                btn.onclick = () => {
-                    state.activeAccountFilter = cat;
-                    renderAccountCategoryTabs();
-                    renderAccountsGrid();
-                };
-                container.appendChild(btn);
-            });
-        }
-
-        function handleAccountSearch(val) {
-            state.accountSearchQuery = val.trim().toLowerCase();
-            const clearBtn = document.getElementById('clearAccountSearchBtn');
-            if (state.accountSearchQuery) clearBtn.classList.remove('hidden');
-            else clearBtn.classList.add('hidden');
-            renderAccountsGrid();
-        }
-
-        function clearAccountSearch() {
-            document.getElementById('accountSearchInput').value = '';
-            handleAccountSearch('');
-        }
-
-        function getAccountCategoryBadge(cat) {
-            switch (cat) {
-                case '광고·마케팅': return 'bg-blue-50 text-blue-700 border-blue-200';
-                case '파트너사 포털': return 'bg-indigo-50 text-indigo-700 border-indigo-200';
-                case '이커머스·채널': return 'bg-emerald-50 text-emerald-700 border-emerald-200';
-                default: return 'bg-slate-100 text-slate-700 border-slate-200';
-            }
-        }
-
-        function renderAccountsGrid() {
-            const grid = document.getElementById('accountsGrid');
-            grid.innerHTML = '';
-
-            const filtered = state.accounts.filter(acc => {
-                if (state.activeAccountFilter !== 'ALL' && acc.category !== state.activeAccountFilter) return false;
-                if (!state.accountSearchQuery) return true;
-                const q = state.accountSearchQuery;
-                return (
-                    (acc.service || '').toLowerCase().includes(q) ||
-                    (acc.loginId || '').toLowerCase().includes(q) ||
-                    (acc.managerName || '').toLowerCase().includes(q) ||
-                    (acc.managerContact || '').toLowerCase().includes(q) ||
-                    (acc.memo || '').toLowerCase().includes(q)
-                );
-            });
-
-            if (filtered.length === 0) {
-                grid.innerHTML = `
-                    <div class="col-span-full bg-white rounded-xl border border-slate-200 p-10 text-center space-y-2">
-                        <p class="text-sm font-medium text-slate-600">조건에 일치하는 계정 및 담당자 정보가 없습니다.</p>
-                        <p class="text-xs text-slate-400">검색어를 변경하거나 상단의 [새 계정 · 담당자 등록] 버튼을 눌러 추가해 주세요.</p>
-                    </div>
-                `;
-                return;
-            }
-
-            filtered.forEach(acc => {
-                const isPwVisible = !!state.visiblePasswords[acc.id];
-                const maskedPw = acc.password ? '•'.repeat(Math.min(acc.password.length, 12)) : '미등록';
-                const badgeStyle = getAccountCategoryBadge(acc.category);
-
-                const card = document.createElement('div');
-                card.className = 'bg-white rounded-xl border border-slate-200 hover:border-blue-300 shadow-2xs hover:shadow-md transition-all p-5 flex flex-col justify-between space-y-4';
-
-                const urlLinkHtml = acc.url ? `
-                    <a href="${escapeHtml(acc.url)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:text-blue-800 bg-blue-50 hover:bg-blue-100 px-2.5 py-1 rounded-md transition-colors">
-                        <span>바로가기</span>
-                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path>
-                        </svg>
-                    </a>
-                ` : '';
-
-                card.innerHTML = `
-                    <div class="space-y-3.5">
-                        <div class="flex items-start justify-between gap-2">
-                            <span class="inline-flex items-center px-2.5 py-0.5 text-xs font-semibold rounded-md border ${badgeStyle}">
-                                ${escapeHtml(acc.category)}
-                            </span>
-                            <div class="flex items-center gap-1">
-                                ${urlLinkHtml}
-                                <button type="button" onclick="openAccountModal('${acc.id}')" title="정보 수정" class="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors cursor-pointer">
-                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path>
-                                    </svg>
-                                </button>
-                                <button type="button" onclick="confirmDeleteAccount('${acc.id}')" title="삭제" class="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer">
-                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
-                                    </svg>
-                                </button>
-                            </div>
-                        </div>
-
-                        <h3 class="text-base sm:text-lg font-bold text-slate-900 leading-snug">${escapeHtml(acc.service)}</h3>
-
-                        <div class="bg-slate-50 rounded-lg border border-slate-200/80 p-3 space-y-2">
-                            <div class="flex items-center justify-between gap-2 text-xs">
-                                <span class="text-slate-400 font-semibold w-12 shrink-0">ID</span>
-                                <span class="font-mono text-slate-800 font-medium truncate flex-1">${escapeHtml(acc.loginId || '미등록')}</span>
-                                ${acc.loginId ? `<button type="button" onclick="copyAccountField('${acc.id}', 'loginId')" class="px-2 py-1 text-[11px] font-medium text-slate-600 bg-white hover:bg-blue-50 hover:text-blue-600 border border-slate-200 rounded transition-colors cursor-pointer shrink-0">복사</button>` : ''}
-                            </div>
-
-                            <div class="flex items-center justify-between gap-2 text-xs pt-1.5 border-t border-slate-200/60">
-                                <span class="text-slate-400 font-semibold w-12 shrink-0">PW</span>
-                                <span class="font-mono text-slate-800 font-medium truncate flex-1 tracking-wider">${isPwVisible ? escapeHtml(acc.password || '미등록') : maskedPw}</span>
-                                ${acc.password ? `
-                                    <div class="flex items-center gap-1 shrink-0">
-                                        <button type="button" onclick="togglePasswordVisibility('${acc.id}')" title="${isPwVisible ? '숨기기' : '보기'}" class="p-1 text-slate-500 hover:text-blue-600 bg-white border border-slate-200 rounded transition-colors cursor-pointer">
-                                            ${isPwVisible
-                                                ? `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"></path></svg>`
-                                                : `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path></svg>`
-                                            }
-                                        </button>
-                                        <button type="button" onclick="copyAccountField('${acc.id}', 'password')" class="px-2 py-1 text-[11px] font-medium text-slate-600 bg-white hover:bg-blue-50 hover:text-blue-600 border border-slate-200 rounded transition-colors cursor-pointer">복사</button>
-                                    </div>
-                                ` : ''}
-                            </div>
-                        </div>
-
-                        <div class="space-y-1.5 text-xs">
-                            <div class="flex items-center justify-between gap-2">
-                                <span class="text-slate-400 font-medium">담당자</span>
-                                <span class="font-semibold text-slate-800">${escapeHtml(acc.managerName || '-')}</span>
-                            </div>
-                            <div class="flex items-center justify-between gap-2">
-                                <span class="text-slate-400 font-medium">연락처</span>
-                                <div class="flex items-center gap-1.5 min-w-0">
-                                    <span class="text-slate-700 truncate">${escapeHtml(acc.managerContact || '-')}</span>
-                                    ${acc.managerContact ? `<button type="button" onclick="copyAccountField('${acc.id}', 'managerContact')" class="px-1.5 py-0.5 text-[11px] text-blue-600 hover:bg-blue-50 rounded border border-blue-100 cursor-pointer shrink-0">복사</button>` : ''}
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    ${acc.memo ? `<div class="pt-3 border-t border-slate-100 text-xs text-slate-500 leading-relaxed"><span class="font-semibold text-slate-600">메모:</span> ${escapeHtml(acc.memo)}</div>` : ''}
-                `;
-                grid.appendChild(card);
-            });
-        }
-
-        function togglePasswordVisibility(accId) {
-            state.visiblePasswords[accId] = !state.visiblePasswords[accId];
-            renderAccountsGrid();
-        }
-
-        function copyAccountField(accId, fieldKey) {
-            const acc = state.accounts.find(a => a.id === accId);
-            if (!acc || !acc[fieldKey]) return;
-            const labels = { loginId: '아이디', password: '비밀번호', managerContact: '연락처' };
-            copyToClipboard(acc[fieldKey], `[${acc.service}] ${labels[fieldKey]}가 복사되었습니다.`);
-        }
-
-        function openAccountModal(accId = null) {
-            const modal = document.getElementById('accountModal');
-            const titleEl = document.getElementById('accountModalTitle');
-
-            if (accId) {
-                const acc = state.accounts.find(a => a.id === accId);
-                if (!acc) return;
-                titleEl.textContent = '계정 · 담당자 정보 수정';
-                document.getElementById('editAccountId').value = acc.id;
-                document.getElementById('accCategoryInput').value = acc.category;
-                document.getElementById('accServiceInput').value = acc.service;
-                document.getElementById('accUrlInput').value = acc.url || '';
-                document.getElementById('accLoginIdInput').value = acc.loginId || '';
-                document.getElementById('accPasswordInput').value = acc.password || '';
-                document.getElementById('accManagerNameInput').value = acc.managerName || '';
-                document.getElementById('accManagerContactInput').value = acc.managerContact || '';
-                document.getElementById('accMemoInput').value = acc.memo || '';
-            } else {
-                titleEl.textContent = '새 계정 · 담당자 등록';
-                document.getElementById('accountForm').reset();
-                document.getElementById('editAccountId').value = '';
-            }
-            modal.classList.remove('hidden');
-            document.getElementById('accServiceInput').focus();
-        }
-
-        function closeAccountModal() { document.getElementById('accountModal').classList.add('hidden'); }
-
-        function saveAccount(event) {
-            event.preventDefault();
-            const id = document.getElementById('editAccountId').value;
-            const payload = {
-                category: document.getElementById('accCategoryInput').value,
-                service: document.getElementById('accServiceInput').value.trim(),
-                url: document.getElementById('accUrlInput').value.trim(),
-                loginId: document.getElementById('accLoginIdInput').value.trim(),
-                password: document.getElementById('accPasswordInput').value.trim(),
-                managerName: document.getElementById('accManagerNameInput').value.trim(),
-                managerContact: document.getElementById('accManagerContactInput').value.trim(),
-                memo: document.getElementById('accMemoInput').value.trim()
-            };
-            if (!payload.service) return;
-
-            if (id) {
-                const idx = state.accounts.findIndex(a => a.id === id);
-                if (idx !== -1) {
-                    state.accounts[idx] = { id, ...payload };
-                    showToast('계정 및 담당자 정보가 수정되었습니다.');
-                }
-            } else {
-                state.accounts.unshift({ id: 'acc-' + Date.now(), ...payload });
-                showToast('새 계정 및 담당자 정보가 등록되었습니다.');
-            }
-            persistData();
-            closeAccountModal();
-            renderAll();
-        }
-
-        function confirmDeleteAccount(accId) {
-            const acc = state.accounts.find(a => a.id === accId);
-            if (!acc) return;
-            openConfirmModal('계정 · 담당자 삭제', `[${acc.service}] 항목을 삭제하시겠습니까?`, () => {
-                state.accounts = state.accounts.filter(a => a.id !== accId);
-                persistData();
-                renderAll();
-                showToast('항목이 삭제되었습니다.');
-            });
-        }
-
-        // ---------------------------------------------------------------------
-        // 10. 전체 JSON 백업 / 복원 & 공통 모달 / 토스트
-        // ---------------------------------------------------------------------
-        function exportJSON() {
-            const exportPayload = {
-                version: 3,
-                exportedAt: new Date().toISOString(),
-                categories: state.categories,
-                history: state.history,
-                accounts: state.accounts
-            };
-            const blob = new Blob([JSON.stringify(exportPayload, null, 2)], { type: 'application/json' });
-            const url = URL.createObjectURL(blob);
-            const dateTag = getTodayStr().replace(/-/g, '');
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = `업무실적및계정_통합백업_${dateTag}.json`;
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            URL.revokeObjectURL(url);
-            showToast('전체 데이터(업무·히스토리·계정) JSON 백업 파일이 저장되었습니다.');
-        }
-
-        function importJSON(event) {
-            const file = event.target.files[0];
-            if (!file) return;
-
-            const reader = new FileReader();
-            reader.onload = function(e) {
-                try {
-                    const parsed = JSON.parse(e.target.result);
-                    if (Array.isArray(parsed)) {
-                        state.categories = parsed;
-                        persistData();
-                        renderAll();
-                        showToast('이전 백업 데이터를 불러왔습니다.');
-                    } else if (parsed && Array.isArray(parsed.categories)) {
-                        state.categories = parsed.categories;
-                        if (Array.isArray(parsed.history)) state.history = parsed.history;
-                        if (Array.isArray(parsed.accounts)) state.accounts = parsed.accounts;
-                        persistData();
-                        renderAll();
-                        showToast('통합 백업 데이터를 불러왔습니다. (클라우드 연결 시 자동 동기화)');
-                    } else {
-                        showToast('올바른 형식의 백업 파일이 아닙니다.', 'error');
-                    }
-                } catch (err) {
-                    showToast('파일을 읽는 중 오류가 발생했습니다.', 'error');
-                }
-                event.target.value = '';
-            };
-            reader.readAsText(file);
-        }
-
-        function openResetSampleModal() {
-            openConfirmModal(
-                '초기 샘플 데이터 복원',
-                '현재 저장된 업무, 실적 히스토리, 계정 정보를 모두 지우고 초기 샘플 데이터로 복원하시겠습니까?',
-                () => {
-                    state.categories = JSON.parse(JSON.stringify(DEFAULT_CATEGORIES));
-                    state.history = JSON.parse(JSON.stringify(DEFAULT_HISTORY));
-                    state.accounts = JSON.parse(JSON.stringify(DEFAULT_ACCOUNTS));
-                    state.activeWorkFilter = 'ALL';
-                    state.activeAccountFilter = 'ALL';
-                    persistData();
-                    renderAll();
-                    showToast('초기 샘플 데이터로 복원되었습니다.');
-                }
-            );
-        }
-
-        function copyToClipboard(text, successMsg) {
-            const textarea = document.createElement('textarea');
-            textarea.value = text;
-            textarea.style.position = 'fixed';
-            textarea.style.left = '-9999px';
-            document.body.appendChild(textarea);
-            textarea.select();
-            try {
-                document.execCommand('copy');
-                showToast(successMsg);
-            } catch (err) {
-                showToast('복사에 실패했습니다.', 'error');
-            }
-            document.body.removeChild(textarea);
-        }
-
-        let confirmCallback = null;
-        function openConfirmModal(title, message, onConfirm) {
-            document.getElementById('confirmModalTitle').textContent = title;
-            document.getElementById('confirmModalMessage').textContent = message;
-            confirmCallback = onConfirm;
-            document.getElementById('confirmModal').classList.remove('hidden');
-        }
-        function closeConfirmModal() {
-            document.getElementById('confirmModal').classList.add('hidden');
-            confirmCallback = null;
-        }
-        document.getElementById('confirmModalActionBtn').onclick = () => {
-            if (typeof confirmCallback === 'function') confirmCallback();
-            closeConfirmModal();
-        };
-
-        function showToast(message, type = 'info') {
-            const container = document.getElementById('toastContainer');
-            const toast = document.createElement('div');
-            const bgClass = type === 'error' ? 'bg-red-600' : 'bg-slate-900';
-
-            toast.className = `${bgClass} text-white text-xs sm:text-sm font-medium px-4 py-2.5 rounded-full shadow-lg flex items-center gap-2 toast-animate whitespace-nowrap`;
-            toast.innerHTML = `
-                <svg class="w-4 h-4 text-blue-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"></path>
-                </svg>
-                <span>${escapeHtml(message)}</span>
-            `;
-            container.innerHTML = '';
-            container.appendChild(toast);
-        }
-
-        // 앱 시작
-        window.addEventListener('DOMContentLoaded', init);
-    </script>
+      });
+
+      document.getElementById('syncDot').className = 'w-2 h-2 rounded-full bg-emerald-500';
+      document.getElementById('syncText').textContent = '클라우드 동기화됨';
+      if (isManual) showToast('Firebase 클라우드와 연결되었습니다!');
+    }
+
+    function disconnectCloud() {
+      if (unsubscribeSnapshot) unsubscribeSnapshot();
+      db = null;
+      localStorage.removeItem('workSyncKey');
+      document.getElementById('syncDot').className = 'w-2 h-2 rounded-full bg-slate-400';
+      document.getElementById('syncText').textContent = '클라우드 연결 [로컬]';
+      closeModal('syncModal');
+      showToast('클라우드 연결이 해제되었습니다.');
+    }
+
+    // 유틸리티
+    function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+    function copyText(txt, label) {
+      navigator.clipboard.writeText(txt).then(() => showToast(`${label}가 클립보드에 복사되었습니다.`));
+    }
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+    function escapeJs(str) {
+      return String(str).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    }
+  </script>
 </body>
 </html>
