@@ -1,0 +1,1817 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#2563eb">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="업무관리">
+    <title>업무 보고 & 계정 관리 대시보드</title>
+    <!-- 동적 PWA Manifest 및 Apple Touch Icon 연결용 태그 -->
+    <link id="pwa-manifest-link" rel="manifest">
+    <link id="apple-touch-icon-link" rel="apple-touch-icon">
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Pretendard Web Font -->
+    <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+    <style>
+        body {
+            font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, Roboto, 'Helvetica Neue', 'Segoe UI', 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif;
+            background-color: #F8FAFC;
+            color: #0F172A;
+            overscroll-behavior-y: none;
+        }
+
+        /* Standalone(앱 설치 후 실행) 모드 전용 스타일 보정 */
+        @media all and (display-mode: standalone) {
+            body {
+                user-select: none;
+            }
+            input, textarea, select {
+                user-select: text;
+            }
+        }
+
+        /* 커스텀 스크롤바 */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #F1F5F9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #CBD5E1;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94A3B8;
+        }
+
+        /* 체크박스 애니메이션 및 스타일 */
+        .custom-checkbox {
+            appearance: none;
+            -webkit-appearance: none;
+            width: 1.25rem;
+            height: 1.25rem;
+            border: 2px solid #CBD5E1;
+            border-radius: 0.375rem;
+            background-color: #FFFFFF;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.15s ease-in-out;
+            flex-shrink: 0;
+        }
+        .custom-checkbox:hover {
+            border-color: #2563EB;
+        }
+        .custom-checkbox:checked {
+            background-color: #2563EB;
+            border-color: #2563EB;
+        }
+        .custom-checkbox:checked::after {
+            content: '';
+            width: 0.35rem;
+            height: 0.65rem;
+            border: solid white;
+            border-width: 0 2px 2px 0;
+            transform: rotate(45deg);
+            margin-bottom: 2px;
+        }
+
+        /* 토스트 알림 애니메이션 */
+        @keyframes slideUpFade {
+            0% { opacity: 0; transform: translate(-50%, 16px); }
+            15% { opacity: 1; transform: translate(-50%, 0); }
+            85% { opacity: 1; transform: translate(-50%, 0); }
+            100% { opacity: 0; transform: translate(-50%, -8px); }
+        }
+        .toast-animate {
+            animation: slideUpFade 2.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-blue-100 selection:text-blue-900">
+
+    <!-- 상단 앱 헤더 -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-2xs">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-3.5 pb-0">
+            <!-- 상단 1단: 타이틀 & 유틸리티 버튼 -->
+            <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 pb-3.5">
+                <!-- 앱 아이콘 및 타이틀 -->
+                <div class="flex items-start sm:items-center gap-3">
+                    <div class="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-gradient-to-br from-blue-600 to-blue-700 text-white font-bold shadow-sm shrink-0">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"></path>
+                        </svg>
+                    </div>
+                    <div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <h1 class="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">업무 보고 & 계정 관리</h1>
+                            <span id="standaloneBadge" class="hidden px-2 py-0.5 text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-full">APP 모드 실행중</span>
+                            <span id="reportModeBadge" class="hidden px-2.5 py-0.5 text-[11px] font-semibold bg-blue-600 text-white rounded-full">보고용 프레젠테이션 모드</span>
+                        </div>
+                        <p id="currentDateDisplay" class="text-xs text-slate-500 mt-0.5 flex flex-wrap items-center gap-1.5">
+                            <!-- JS로 날짜 및 요약 정보 출력 -->
+                        </p>
+                    </div>
+                </div>
+
+                <!-- 우측 액션 툴바 -->
+                <div class="flex flex-wrap items-center gap-2">
+                    <!-- PWA 원클릭 설치 버튼 (브라우저 설치 가능 이벤트 감지 시 노출) -->
+                    <button type="button" id="pwaInstallBtn" onclick="triggerPwaInstall()" class="hidden inline-flex items-center gap-1.5 px-3 py-1.5 text-xs sm:text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg shadow-xs transition-colors cursor-pointer">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+                        </svg>
+                        앱으로 설치
+                    </button>
+
+                    <!-- 앱 실행 가이드 버튼 -->
+                    <button type="button" onclick="openAppGuideModal()" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs sm:text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200/80 border border-slate-200 rounded-lg transition-colors cursor-pointer">
+                        <svg class="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path>
+                        </svg>
+                        앱 실행 가이드
+                    </button>
+
+                    <!-- 업무 탭 전용 액션 버튼 -->
+                    <div id="workTabActions" class="flex flex-wrap items-center gap-2">
+                        <button type="button" onclick="copyReportSummary()" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs sm:text-sm font-medium text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-lg transition-colors cursor-pointer">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"></path>
+                            </svg>
+                            보고 요약 복사
+                        </button>
+
+                        <button type="button" id="toggleReportModeBtn" onclick="toggleReportMode()" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs sm:text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg shadow-2xs transition-colors cursor-pointer">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path>
+                            </svg>
+                            <span id="toggleReportModeText">보고용 모드</span>
+                        </button>
+                    </div>
+
+                    <!-- 통합 JSON 백업 / 복원 (보고용 모드에서 숨김) -->
+                    <div id="backupControls" class="flex items-center gap-1.5 pl-0 sm:pl-2 sm:border-l border-slate-200">
+                        <button type="button" onclick="exportJSON()" title="업무 및 계정 데이터 통합 백업" class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-600 bg-white hover:bg-slate-50 border border-slate-200 rounded-lg transition-colors cursor-pointer">
+                            <svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+                            </svg>
+                            백업 저장
+                        </button>
+                        <label title="백업 JSON 파일 불러오기" class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-600 bg-white hover:bg-slate-50 border border-slate-200 rounded-lg transition-colors cursor-pointer">
+                            <svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path>
+                            </svg>
+                            불러오기
+                            <input type="file" id="importFileInput" accept=".json" class="hidden" onchange="importJSON(event)">
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 상단 2단: 메인 기능 전환 탭 네비게이션 -->
+            <nav class="flex items-center gap-6 -mb-px" aria-label="메인 탭">
+                <button type="button" id="mainTabWork" onclick="switchMainTab('WORK')" class="group inline-flex items-center gap-2 py-3 px-1 border-b-2 border-blue-600 text-sm font-bold text-blue-600 transition-colors cursor-pointer">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                    </svg>
+                    <span>업무 보고 및 투두</span>
+                    <span id="workTabBadge" class="px-2 py-0.5 text-[11px] font-semibold bg-blue-100 text-blue-700 rounded-full">5</span>
+                </button>
+
+                <button type="button" id="mainTabAccounts" onclick="switchMainTab('ACCOUNTS')" class="group inline-flex items-center gap-2 py-3 px-1 border-b-2 border-transparent text-sm font-medium text-slate-500 hover:text-slate-800 hover:border-slate-300 transition-colors cursor-pointer">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"></path>
+                    </svg>
+                    <span>계정 · 담당자 관리</span>
+                    <span id="accountTabBadge" class="px-2 py-0.5 text-[11px] font-semibold bg-slate-100 text-slate-600 rounded-full">0</span>
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 1: 업무 보고 및 투두 화면                                           -->
+    <!-- ===================================================================== -->
+    <main id="workViewContainer" class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-8">
+        <!-- 1. 대표 보고용 대분류 요약 카드 -->
+        <section aria-labelledby="summary-heading">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span class="w-1.5 h-5 bg-blue-600 rounded-full"></span>
+                        <h2 id="summary-heading" class="text-base sm:text-lg font-bold text-slate-900">담당 업무 대분류 요약 (Executive Summary)</h2>
+                    </div>
+                    <p class="text-xs sm:text-sm text-slate-500 mt-0.5">카드를 클릭하면 하단에서 해당 영역의 세부 실행 내역만 필터링하여 볼 수 있습니다.</p>
+                </div>
+
+                <div id="addCategoryBtnWrapper">
+                    <button type="button" onclick="openCategoryModal()" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs sm:text-sm font-medium text-slate-700 bg-white hover:bg-slate-50 border border-slate-300 rounded-lg shadow-2xs transition-colors cursor-pointer">
+                        <svg class="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"></path>
+                        </svg>
+                        대분류 추가
+                    </button>
+                </div>
+            </div>
+
+            <div id="summaryCardsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <!-- JS 동적 렌더링 -->
+            </div>
+        </section>
+
+        <hr class="border-slate-200">
+
+        <!-- 2. 실무용 세부분류 투두리스트 -->
+        <section id="operationalSection" aria-labelledby="tasks-heading" class="space-y-5">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span class="w-1.5 h-5 bg-blue-600 rounded-full"></span>
+                        <h2 id="tasks-heading" class="text-base sm:text-lg font-bold text-slate-900">세부분류 실행 체크리스트 및 실적 기록</h2>
+                    </div>
+                    <p class="text-xs sm:text-sm text-slate-500 mt-0.5">실제 수행 항목을 체크하고 우측 메모란에 주요 수치나 진행 현황을 기록하세요.</p>
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <label class="inline-flex items-center gap-2 text-xs sm:text-sm text-slate-600 bg-white px-3 py-1.5 rounded-lg border border-slate-200 cursor-pointer select-none">
+                        <input type="checkbox" id="hideCompletedToggle" onchange="toggleHideCompleted()" class="rounded border-slate-300 text-blue-600 focus:ring-blue-500">
+                        <span>완료 항목 숨기기</span>
+                    </label>
+                </div>
+            </div>
+
+            <!-- 대분류 필터 탭 바 -->
+            <div id="categoryFilterTabs" class="flex items-center gap-1.5 overflow-x-auto pb-1">
+                <!-- JS 동적 렌더링 -->
+            </div>
+
+            <!-- 세부분류 투두 리스트 컨테이너 -->
+            <div id="detailedCategoriesContainer" class="space-y-6">
+                <!-- JS 동적 렌더링 -->
+            </div>
+        </section>
+    </main>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 2: 계정 · 담당자 관리 화면                                          -->
+    <!-- ===================================================================== -->
+    <main id="accountsViewContainer" class="hidden flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+        <!-- 상단 타이틀 및 등록 버튼 -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+                <div class="flex items-center gap-2">
+                    <span class="w-1.5 h-5 bg-blue-600 rounded-full"></span>
+                    <h2 class="text-base sm:text-lg font-bold text-slate-900">업무용 계정 및 파트너 담당자 디렉토리</h2>
+                </div>
+                <p class="text-xs sm:text-sm text-slate-500 mt-0.5">비밀번호는 기본 마스킹 처리되며, 클릭 한 번으로 아이디·비밀번호·연락처를 클립보드에 복사할 수 있습니다.</p>
+            </div>
+
+            <button type="button" onclick="openAccountModal()" class="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg shadow-xs transition-colors cursor-pointer shrink-0">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"></path>
+                </svg>
+                새 계정 · 담당자 등록
+            </button>
+        </div>
+
+        <!-- 카테고리 필터 및 실시간 검색 바 -->
+        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <!-- 카테고리 버튼 -->
+            <div id="accountCategoryTabs" class="flex items-center gap-1.5 overflow-x-auto pb-1 lg:pb-0">
+                <!-- JS 동적 렌더링 -->
+            </div>
+
+            <!-- 검색 인풋 -->
+            <div class="relative w-full lg:w-80">
+                <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+                </svg>
+                <input type="text" id="accountSearchInput" oninput="handleAccountSearch(this.value)" placeholder="서비스명, 아이디, 담당자, 메모 검색..." class="w-full pl-9 pr-8 py-2 text-xs sm:text-sm bg-slate-50 focus:bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors">
+                <button type="button" id="clearAccountSearchBtn" onclick="clearAccountSearch()" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path>
+                    </svg>
+                </button>
+            </div>
+        </div>
+
+        <!-- 계정 · 담당자 카드 그리드 -->
+        <div id="accountsGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+            <!-- JS 동적 렌더링 -->
+        </div>
+    </main>
+
+    <!-- 푸터 -->
+    <footer class="bg-white border-t border-slate-200 mt-12">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-400">
+            <p>모든 데이터는 외부 서버로 전송되지 않으며 현재 기기 브라우저(Local Storage)에만 안전하게 저장됩니다.</p>
+            <button type="button" id="resetDefaultBtn" onclick="openResetConfirmModal()" class="text-slate-400 hover:text-red-500 underline underline-offset-2 transition-colors cursor-pointer">
+                초기 샘플 데이터로 복원
+            </button>
+        </div>
+    </footer>
+
+    <!-- ===================================================================== -->
+    <!-- 모달 1: 대분류 추가/수정 모달                                            -->
+    <!-- ===================================================================== -->
+    <div id="categoryModal" class="fixed inset-0 z-50 hidden bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-md w-full p-6 space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 id="categoryModalTitle" class="text-lg font-bold text-slate-900">새 대분류 추가</h3>
+                <button type="button" onclick="closeCategoryModal()" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg cursor-pointer">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path>
+                    </svg>
+                </button>
+            </div>
+            <form id="categoryForm" onsubmit="saveCategory(event)" class="space-y-4">
+                <input type="hidden" id="editCategoryId">
+                <div>
+                    <label for="categoryNameInput" class="block text-xs font-semibold text-slate-700 mb-1">대분류명 <span class="text-red-500">*</span></label>
+                    <input type="text" id="categoryNameInput" required placeholder="예: 디지털 광고 및 유입 관리" class="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+                <div>
+                    <label for="categoryRoleInput" class="block text-xs font-semibold text-slate-700 mb-1">핵심 역할 요약 (보고용 카드 표기) <span class="text-red-500">*</span></label>
+                    <textarea id="categoryRoleInput" rows="2" required placeholder="예: 검색광고(파워링크/구글), GFA 운영, 키워드/단가 최적화" class="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+                </div>
+                <div class="flex items-center justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeCategoryModal()" class="px-4 py-2 text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer">취소</button>
+                    <button type="submit" class="px-4 py-2 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg shadow-xs transition-colors cursor-pointer">저장하기</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- 모달 2: 계정 · 담당자 추가/수정 모달                                     -->
+    <!-- ===================================================================== -->
+    <div id="accountModal" class="fixed inset-0 z-50 hidden bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-lg w-full p-6 space-y-4 my-8">
+            <div class="flex items-center justify-between">
+                <h3 id="accountModalTitle" class="text-lg font-bold text-slate-900">새 계정 · 담당자 등록</h3>
+                <button type="button" onclick="closeAccountModal()" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg cursor-pointer">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path>
+                    </svg>
+                </button>
+            </div>
+            <form id="accountForm" onsubmit="saveAccount(event)" class="space-y-3.5">
+                <input type="hidden" id="editAccountId">
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label for="accCategoryInput" class="block text-xs font-semibold text-slate-700 mb-1">분류 <span class="text-red-500">*</span></label>
+                        <select id="accCategoryInput" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white">
+                            <option value="광고·마케팅">광고·마케팅</option>
+                            <option value="파트너사 포털">파트너사 포털</option>
+                            <option value="이커머스·채널">이커머스·채널</option>
+                            <option value="기타·사내">기타·사내</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="accServiceInput" class="block text-xs font-semibold text-slate-700 mb-1">서비스 / 파트너사명 <span class="text-red-500">*</span></label>
+                        <input type="text" id="accServiceInput" required placeholder="예: 네이버 검색광고" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                </div>
+
+                <div>
+                    <label for="accUrlInput" class="block text-xs font-semibold text-slate-700 mb-1">접속 URL (선택)</label>
+                    <input type="url" id="accUrlInput" placeholder="https://searchad.naver.com" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label for="accLoginIdInput" class="block text-xs font-semibold text-slate-700 mb-1">계정 아이디</label>
+                        <input type="text" id="accLoginIdInput" placeholder="아이디 또는 이메일" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    <div>
+                        <label for="accPasswordInput" class="block text-xs font-semibold text-slate-700 mb-1">비밀번호</label>
+                        <input type="text" id="accPasswordInput" placeholder="비밀번호 입력" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                </div>
+
+                <hr class="border-slate-100">
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label for="accManagerNameInput" class="block text-xs font-semibold text-slate-700 mb-1">담당자 이름 / 직급</label>
+                        <input type="text" id="accManagerNameInput" placeholder="예: 김민수 매니저" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    <div>
+                        <label for="accManagerContactInput" class="block text-xs font-semibold text-slate-700 mb-1">담당자 연락처 (이메일/전화)</label>
+                        <input type="text" id="accManagerContactInput" placeholder="010-1234-5678 / email@co.kr" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                </div>
+
+                <div>
+                    <label for="accMemoInput" class="block text-xs font-semibold text-slate-700 mb-1">특이사항 / 2차 인증 메모</label>
+                    <textarea id="accMemoInput" rows="2" placeholder="예: 공용 법인폰 OTP 인증 필요, 매월 5일 세금계산서 발행" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+                </div>
+
+                <div class="flex items-center justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeAccountModal()" class="px-4 py-2 text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer">취소</button>
+                    <button type="submit" class="px-4 py-2 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg shadow-xs transition-colors cursor-pointer">저장하기</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- 모달 3: 전용 앱(PWA / 바로가기) 설치 및 실행 가이드 모달                  -->
+    <!-- ===================================================================== -->
+    <div id="appGuideModal" class="fixed inset-0 z-50 hidden bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-xl w-full p-6 space-y-5 my-8">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <div class="flex items-center gap-2">
+                    <span class="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center font-bold">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path>
+                        </svg>
+                    </span>
+                    <h3 class="text-lg font-bold text-slate-900">주소창 없는 독립 앱으로 실행하기</h3>
+                </div>
+                <button type="button" onclick="closeAppGuideModal()" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg cursor-pointer">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path>
+                    </svg>
+                </button>
+            </div>
+
+            <div class="space-y-4 text-sm text-slate-600 leading-relaxed">
+                <!-- 방법 A: 윈도우 원클릭 배치 파일 -->
+                <div class="p-4 rounded-xl bg-blue-50/70 border border-blue-200 space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold px-2 py-0.5 rounded bg-blue-600 text-white">추천 · 서버 필요 없음</span>
+                        <span class="text-xs text-blue-700 font-medium">Windows PC 전용</span>
+                    </div>
+                    <h4 class="font-bold text-slate-900">방법 1. 바탕화면 원클릭 실행 아이콘(.bat) 만들기</h4>
+                    <p class="text-xs text-slate-600">
+                        로컬 HTML 파일을 저장한 뒤, 아래 런처 파일을 다운로드해 같은 폴더(또는 바탕화면)에 두고 더블클릭하면 브라우저 주소창 없이 <strong>독립된 데스크톱 앱 창</strong>으로 바로 실행됩니다.
+                    </p>
+                    <div class="flex flex-wrap items-center gap-2 pt-1">
+                        <button type="button" onclick="downloadWindowsLauncher('msedge')" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg shadow-2xs transition-colors cursor-pointer">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+                            </svg>
+                            Edge용 앱 런처(.bat) 다운로드
+                        </button>
+                        <button type="button" onclick="downloadWindowsLauncher('chrome')" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-50 border border-slate-300 rounded-lg transition-colors cursor-pointer">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+                            </svg>
+                            Chrome용 앱 런처(.bat) 다운로드
+                        </button>
+                    </div>
+                    <p class="text-[11px] text-slate-500">※ 다운로드한 <code class="bg-white px-1 py-0.5 rounded border border-slate-200">업무관리_앱실행.bat</code> 파일을 <code class="bg-white px-1 py-0.5 rounded border border-slate-200">work_report_dashboard.html</code>과 같은 폴더에 넣고 실행하세요.</p>
+                </div>
+
+                <!-- 방법 B: 브라우저 정식 PWA 설치 -->
+                <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                    <span class="text-xs font-bold px-2 py-0.5 rounded bg-slate-700 text-white">PWA 정식 설치</span>
+                    <h4 class="font-bold text-slate-900">방법 2. 웹 호스팅 / 로컬 서버(localhost)에서 앱 설치</h4>
+                    <ul class="list-disc list-inside text-xs text-slate-600 space-y-1">
+                        <li>HTML 파일이 있는 폴더에서 터미널을 열고 <code class="bg-white px-1.5 py-0.5 rounded border border-slate-200 font-mono">python -m http.server 8000</code> 입력 후 <code class="bg-white px-1.5 py-0.5 rounded border border-slate-200 font-mono">http://localhost:8000/work_report_dashboard.html</code>로 접속합니다.</li>
+                        <li>접속 즉시 상단 헤더에 <strong>[앱으로 설치]</strong> 버튼이 나타나며, 클릭 시 시작 메뉴와 작업 표시줄에 정식 앱으로 등록됩니다.</li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="flex justify-end pt-1">
+                <button type="button" onclick="closeAppGuideModal()" class="px-4 py-2 text-sm font-semibold text-white bg-slate-800 hover:bg-slate-900 rounded-lg transition-colors cursor-pointer">확인</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- 모달 4: 공통 확인 모달 (alert/confirm 대체)                            -->
+    <!-- ===================================================================== -->
+    <div id="confirmModal" class="fixed inset-0 z-50 hidden bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-sm w-full p-6 space-y-4">
+            <h3 id="confirmModalTitle" class="text-base font-bold text-slate-900">확인</h3>
+            <p id="confirmModalMessage" class="text-sm text-slate-600 leading-relaxed"></p>
+            <div class="flex items-center justify-end gap-2 pt-2">
+                <button type="button" onclick="closeConfirmModal()" class="px-4 py-2 text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer">취소</button>
+                <button type="button" id="confirmModalActionBtn" class="px-4 py-2 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg shadow-xs transition-colors cursor-pointer">확인</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 토스트 알림 컨테이너 -->
+    <div id="toastContainer" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 pointer-events-none"></div>
+
+    <!-- ===================================================================== -->
+    <!-- 애플리케이션 스크립트 (PWA 설정 + 업무 보고 + 계정 관리 통합 로직)       -->
+    <!-- ===================================================================== -->
+    <script>
+        // ---------------------------------------------------------------------
+        // 1. PWA 동적 Manifest 및 Service Worker 초기화
+        // ---------------------------------------------------------------------
+        let deferredPrompt = null;
+
+        function setupPWA() {
+            // 1) 인라인 SVG 앱 아이콘 생성 (512x512)
+            const iconSvg = `
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+                    <defs>
+                        <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+                            <stop offset="0%" stop-color="#2563EB"/>
+                            <stop offset="100%" stop-color="#1D4ED8"/>
+                        </linearGradient>
+                    </defs>
+                    <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+                    <rect x="116" y="96" width="280" height="320" rx="36" fill="#FFFFFF"/>
+                    <rect x="186" y="72" width="140" height="48" rx="16" fill="#93C5FD"/>
+                    <path d="M172 216l36 36 72-72" fill="none" stroke="#2563EB" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>
+                    <rect x="172" y="296" width="168" height="22" rx="11" fill="#CBD5E1"/>
+                    <rect x="172" y="344" width="116" height="22" rx="11" fill="#E2E8F0"/>
+                </svg>
+            `.trim();
+            const iconUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(iconSvg);
+
+            const appleIconLink = document.getElementById('apple-touch-icon-link');
+            if (appleIconLink) appleIconLink.href = iconUrl;
+
+            // 2) Web App Manifest JSON 동적 생성 및 연결
+            const currentUrl = window.location.href.split('#')[0];
+            const manifestObj = {
+                name: '업무 보고 & 계정 관리 대시보드',
+                short_name: '업무관리',
+                description: '대표 보고용 업무 대분류 요약, 실무 투두리스트 및 계정·담당자 통합 관리 웹앱',
+                start_url: currentUrl,
+                display: 'standalone',
+                background_color: '#f8fafc',
+                theme_color: '#2563eb',
+                orientation: 'any',
+                icons: [
+                    {
+                        src: iconUrl,
+                        sizes: '192x192 512x512',
+                        type: 'image/svg+xml',
+                        purpose: 'any maskable'
+                    }
+                ]
+            };
+
+            try {
+                const manifestBlob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
+                const manifestUrl = URL.createObjectURL(manifestBlob);
+                const manifestLink = document.getElementById('pwa-manifest-link');
+                if (manifestLink) manifestLink.href = manifestUrl;
+            } catch (e) {
+                console.warn('Manifest 생성 건너뜀:', e);
+            }
+
+            // 3) HTTP/HTTPS 환경일 경우 Service Worker 동적 등록 (설치 프롬프트 활성화 조건)
+            if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.protocol === 'http:')) {
+                const swCode = `
+                    const CACHE_NAME = 'work-dashboard-pwa-v1';
+                    self.addEventListener('install', (event) => {
+                        self.skipWaiting();
+                    });
+                    self.addEventListener('activate', (event) => {
+                        event.waitUntil(self.clients.claim());
+                    });
+                    self.addEventListener('fetch', (event) => {
+                        event.respondWith(
+                            fetch(event.request).catch(() => caches.match(event.request))
+                        );
+                    });
+                `;
+                try {
+                    const swBlob = new Blob([swCode], { type: 'application/javascript' });
+                    const swUrl = URL.createObjectURL(swBlob);
+                    navigator.serviceWorker.register(swUrl).catch(() => {
+                        // 샌드박스/로컬 제약 시 조용히 무시
+                    });
+                } catch (e) {
+                    console.warn('Service Worker 등록 건너뜀:', e);
+                }
+            }
+
+            // 4) Standalone 모드 감지 배지 표시
+            if (window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true) {
+                const badge = document.getElementById('standaloneBadge');
+                if (badge) badge.classList.remove('hidden');
+            }
+        }
+
+        // 브라우저 설치 가능 이벤트 수신
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredPrompt = e;
+            const installBtn = document.getElementById('pwaInstallBtn');
+            if (installBtn) installBtn.classList.remove('hidden');
+        });
+
+        // 앱 설치 완료 후 처리
+        window.addEventListener('appinstalled', () => {
+            deferredPrompt = null;
+            const installBtn = document.getElementById('pwaInstallBtn');
+            if (installBtn) installBtn.classList.add('hidden');
+            showToast('앱 설치가 완료되었습니다! 바탕화면 또는 시작 메뉴에서 실행할 수 있습니다.');
+        });
+
+        // [앱으로 설치] 버튼 클릭 핸들러
+        async function triggerPwaInstall() {
+            if (!deferredPrompt) {
+                openAppGuideModal();
+                return;
+            }
+            deferredPrompt.prompt();
+            const { outcome } = await deferredPrompt.userChoice;
+            if (outcome === 'accepted') {
+                deferredPrompt = null;
+                document.getElementById('pwaInstallBtn').classList.add('hidden');
+            }
+        }
+
+        // Windows용 원클릭 실행 배치 파일(.bat) 생성 및 다운로드
+        function downloadWindowsLauncher(browser) {
+            const exeName = browser === 'chrome' ? 'chrome' : 'msedge';
+            const batContent = [
+                '@echo off',
+                'chcp 65001 > nul',
+                'set "TARGET=%~dp0work_report_dashboard.html"',
+                'if not exist "%TARGET%" (',
+                '    echo [안내] 같은 폴더에 work_report_dashboard.html 파일이 있는지 확인해 주세요.',
+                '    pause',
+                '    exit /b',
+                ')',
+                `start "" ${exeName} --app="file:///%TARGET%"`,
+                'exit'
+            ].join('\r\n');
+
+            const blob = new Blob([batContent], { type: 'application/bat' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `업무관리_앱실행_${browser === 'chrome' ? 'Chrome' : 'Edge'}.bat`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+
+            showToast('실행 런처(.bat)가 다운로드되었습니다. HTML 파일과 같은 폴더에 두고 실행하세요.');
+        }
+
+        function openAppGuideModal() {
+            document.getElementById('appGuideModal').classList.remove('hidden');
+        }
+
+        function closeAppGuideModal() {
+            document.getElementById('appGuideModal').classList.add('hidden');
+        }
+
+        // ---------------------------------------------------------------------
+        // 2. 데이터 스토어 및 기본 샘플 데이터
+        // ---------------------------------------------------------------------
+        const STORAGE_KEY_V2 = 'work_report_dashboard_v2';
+        const LEGACY_STORAGE_KEY_V1 = 'work_report_dashboard_v1';
+
+        const DEFAULT_CATEGORIES = [
+            {
+                id: 'cat-1',
+                title: '디지털 광고 및 유입 관리',
+                role: '검색광고(파워링크/구글), GFA 운영, 키워드/단가 최적화',
+                tasks: [
+                    { id: 't-101', freq: '주간', title: '네이버 파워링크 및 구글 검색광고 주간 키워드/입찰단가 최적화', memo: '전주 대비 전환단가(CPA) 8% 개선', completed: true },
+                    { id: 't-102', freq: '주간', title: '네이버 GFA(성과형 디스플레이) 소재별 CTR 및 예산 소진율 점검', memo: '신규 배너 A/B 테스트 진행 중', completed: true },
+                    { id: 't-103', freq: '월간', title: '월간 매체별 광고 집행비 정산 및 ROAS 성과 리포트 작성', memo: '매월 말일 기준 데이터 취합 예정', completed: false }
+                ]
+            },
+            {
+                id: 'cat-2',
+                title: '콘텐츠 및 채널 운영',
+                role: '기업 블로그 정기 발행, 뉴스레터/EDM 제작 및 발송',
+                tasks: [
+                    { id: 't-201', freq: '주간', title: '기업 공식 블로그 솔루션 활용 사례 및 기술 콘텐츠 정기 발행', memo: '블로그 245호 발행 완료 (조회수 상위)', completed: true },
+                    { id: 't-202', freq: '월간', title: '기존 고객 및 잠재 리드 대상 월간 뉴스레터(EDM) 기획·발송', memo: '오픈율 24.5% 달성', completed: false },
+                    { id: 't-203', freq: '상시', title: '주요 제품 소개서 및 백서(Whitepaper) 다운로드 랜딩 페이지 관리', memo: '신규 브로슈어 PDF 교체 완료', completed: true }
+                ]
+            },
+            {
+                id: 'cat-3',
+                title: '이커머스(스토어) 운영',
+                role: '스마트스토어 상품 관리, 주간 경쟁사 가격 모니터링',
+                tasks: [
+                    { id: 't-301', freq: '주간', title: '주간 경쟁사 주요 품목 판매가 및 프로모션 동향 모니터링', memo: '주간 단가 점검 완료 (특이사항 보고)', completed: true },
+                    { id: 't-302', freq: '상시', title: '네이버 스마트스토어 신규 상품 등록, 옵션/재고 및 상세페이지 현행화', memo: '신규 라이선스 3종 등록 완료', completed: false },
+                    { id: 't-303', freq: '상시', title: '스토어 고객 문의(톡톡/Q&A) 응대 및 발주/정산 내역 확인', memo: '응답률 100% 유지 중', completed: true }
+                ]
+            },
+            {
+                id: 'cat-4',
+                title: '세미나·이벤트 및 제작물',
+                role: '온/오프라인 세미나 기획·운영, 홍보물·판촉물 디자인',
+                tasks: [
+                    { id: 't-401', freq: '프로젝트', title: '하반기 고객 초청 웨비나/오프라인 세미나 기획 및 모객 페이지 오픈', memo: '사전 등록자 120명 돌파', completed: true },
+                    { id: 't-402', freq: '프로젝트', title: '전시회 및 영업 지원용 리플렛, 배너, 기업 판촉물 디자인 발주', memo: '인쇄 시안 최종 컨펌 완료', completed: false }
+                ]
+            },
+            {
+                id: 'cat-5',
+                title: '파트너사 캠페인 및 리드 관리',
+                role: '제조사별 MDF 캠페인 집행, 인바운드 문의 응대 및 갱신 관리',
+                tasks: [
+                    { id: 't-501', freq: '프로젝트', title: '글로벌 제조사별 MDF 공동 마케팅 캠페인 집행 및 증빙 자료 취합', memo: '3분기 MDF 정산 서류 제출 완료', completed: true },
+                    { id: 't-502', freq: '상시', title: '홈페이지/채널 인바운드 도입 문의 1차 응대 및 영업팀 리드 배분', memo: '금주 유효 리드 14건 인계', completed: true },
+                    { id: 't-503', freq: '월간', title: '기존 구독/라이선스 고객 만료 도래 건 갱신 안내 캠페인 발송', memo: '차월 만료 대상 리스트 추출 완료', completed: false }
+                ]
+            }
+        ];
+
+        const DEFAULT_ACCOUNTS = [
+            {
+                id: 'acc-1',
+                category: '광고·마케팅',
+                service: '네이버 검색광고 / GFA',
+                url: 'https://searchad.naver.com',
+                loginId: 'mkt_biz_master',
+                password: 'NaverAd!2026#',
+                managerName: '이서연 대리 (공식 대행사)',
+                managerContact: '010-2345-6789 / sy.lee@agency.co.kr',
+                memo: '월말 세금계산서 발행 요청 필요 / 비즈머니 잔액 매주 월요일 확인'
+            },
+            {
+                id: 'acc-2',
+                category: '파트너사 포털',
+                service: '글로벌 제조사 MDF 파트너 포털',
+                url: 'https://partner.vendor-portal.com',
+                loginId: 'partner_kr@company.co.kr',
+                password: 'VendorMdf$99',
+                managerName: '박지훈 차장 (채널 매니저)',
+                managerContact: '02-555-8910 / jh.park@vendor.com',
+                memo: '분기별 MDF 캠페인 결과 보고서 및 인보이스 업로드 전용 계정'
+            },
+            {
+                id: 'acc-3',
+                category: '이커머스·채널',
+                service: '네이버 스마트스토어 센터',
+                url: 'https://sell.smartstore.naver.com',
+                loginId: 'store_admin@company.co.kr',
+                password: 'StoreSafe@77',
+                managerName: '김현우 과장 (물류·발주 담당)',
+                managerContact: '010-9876-5432',
+                memo: '2차 인증 시 마케팅 공용폰(010-0000-1111) 문자 확인 필요'
+            }
+        ];
+
+        let state = {
+            activeMainTab: 'WORK',       // 'WORK' | 'ACCOUNTS'
+            categories: [],
+            accounts: [],
+            activeWorkFilter: 'ALL',
+            reportMode: false,
+            hideCompleted: false,
+            activeAccountFilter: 'ALL',
+            accountSearchQuery: '',
+            visiblePasswords: {}         // { accountId: true/false }
+        };
+
+        // 초기화
+        function init() {
+            setupPWA();
+            loadState();
+            renderAll();
+        }
+
+        // 로컬 스토리지 데이터 로드 (v1 데이터 자동 마이그레이션 지원)
+        function loadState() {
+            try {
+                const savedV2 = localStorage.getItem(STORAGE_KEY_V2);
+                if (savedV2) {
+                    const parsed = JSON.parse(savedV2);
+                    state.categories = Array.isArray(parsed.categories) ? parsed.categories : JSON.parse(JSON.stringify(DEFAULT_CATEGORIES));
+                    state.accounts = Array.isArray(parsed.accounts) ? parsed.accounts : JSON.parse(JSON.stringify(DEFAULT_ACCOUNTS));
+                    return;
+                }
+
+                // 기존 v1 데이터가 있으면 업무 목록은 유지하면서 계정 기본 데이터 추가
+                const savedV1 = localStorage.getItem(LEGACY_STORAGE_KEY_V1);
+                if (savedV1) {
+                    const parsedV1 = JSON.parse(savedV1);
+                    if (Array.isArray(parsedV1) && parsedV1.length > 0) {
+                        state.categories = parsedV1;
+                        state.accounts = JSON.parse(JSON.stringify(DEFAULT_ACCOUNTS));
+                        saveState();
+                        return;
+                    }
+                }
+            } catch (e) {
+                console.error('데이터 로드 실패:', e);
+            }
+
+            state.categories = JSON.parse(JSON.stringify(DEFAULT_CATEGORIES));
+            state.accounts = JSON.parse(JSON.stringify(DEFAULT_ACCOUNTS));
+            saveState();
+        }
+
+        function saveState() {
+            try {
+                const payload = {
+                    categories: state.categories,
+                    accounts: state.accounts
+                };
+                localStorage.setItem(STORAGE_KEY_V2, JSON.stringify(payload));
+            } catch (e) {
+                console.error('저장 실패:', e);
+                showToast('브라우저 저장 공간이 부족합니다.', 'error');
+            }
+        }
+
+        // ---------------------------------------------------------------------
+        // 3. 메인 탭 전환 및 헤더 렌더링
+        // ---------------------------------------------------------------------
+        function switchMainTab(tabName) {
+            state.activeMainTab = tabName;
+            renderAll();
+        }
+
+        function updateHeaderUI() {
+            const now = new Date();
+            const days = ['일', '월', '화', '수', '목', '금', '토'];
+            const dateStr = `${now.getFullYear()}년 ${now.getMonth() + 1}월 ${now.getDate()}일 (${days[now.getDay()]})`;
+
+            let totalTasks = 0;
+            let completedTasks = 0;
+            state.categories.forEach(cat => {
+                totalTasks += cat.tasks.length;
+                completedTasks += cat.tasks.filter(t => t.completed).length;
+            });
+            const overallPct = totalTasks === 0 ? 0 : Math.round((completedTasks / totalTasks) * 100);
+
+            document.getElementById('currentDateDisplay').innerHTML = `
+                <span>${dateStr}</span>
+                <span class="text-slate-300">|</span>
+                <span class="font-medium text-blue-600">업무 진행률 ${overallPct}% (${completedTasks}/${totalTasks})</span>
+                <span class="text-slate-300">|</span>
+                <span class="font-medium text-slate-600">등록 계정·담당자 ${state.accounts.length}건</span>
+            `;
+
+            // 탭 카운트 뱃지 업데이트
+            document.getElementById('workTabBadge').textContent = state.categories.length;
+            document.getElementById('accountTabBadge').textContent = state.accounts.length;
+
+            // 메인 탭 활성화 스타일
+            const workTabBtn = document.getElementById('mainTabWork');
+            const accTabBtn = document.getElementById('mainTabAccounts');
+            const workView = document.getElementById('workViewContainer');
+            const accView = document.getElementById('accountsViewContainer');
+            const workActions = document.getElementById('workTabActions');
+
+            if (state.activeMainTab === 'WORK') {
+                workTabBtn.className = 'group inline-flex items-center gap-2 py-3 px-1 border-b-2 border-blue-600 text-sm font-bold text-blue-600 transition-colors cursor-pointer';
+                accTabBtn.className = 'group inline-flex items-center gap-2 py-3 px-1 border-b-2 border-transparent text-sm font-medium text-slate-500 hover:text-slate-800 hover:border-slate-300 transition-colors cursor-pointer';
+                workView.classList.remove('hidden');
+                accView.classList.add('hidden');
+                workActions.classList.remove('hidden');
+            } else {
+                accTabBtn.className = 'group inline-flex items-center gap-2 py-3 px-1 border-b-2 border-blue-600 text-sm font-bold text-blue-600 transition-colors cursor-pointer';
+                workTabBtn.className = 'group inline-flex items-center gap-2 py-3 px-1 border-b-2 border-transparent text-sm font-medium text-slate-500 hover:text-slate-800 hover:border-slate-300 transition-colors cursor-pointer';
+                accView.classList.remove('hidden');
+                workView.classList.add('hidden');
+                workActions.classList.add('hidden');
+            }
+
+            // 보고용 모드 UI 제어
+            const isReport = state.reportMode && state.activeMainTab === 'WORK';
+            const badge = document.getElementById('reportModeBadge');
+            const toggleBtn = document.getElementById('toggleReportModeBtn');
+            const toggleText = document.getElementById('toggleReportModeText');
+            const backupControls = document.getElementById('backupControls');
+            const addCatWrapper = document.getElementById('addCategoryBtnWrapper');
+            const resetDefaultBtn = document.getElementById('resetDefaultBtn');
+
+            if (isReport) {
+                badge.classList.remove('hidden');
+                toggleBtn.classList.remove('bg-blue-600', 'hover:bg-blue-700');
+                toggleBtn.classList.add('bg-slate-800', 'hover:bg-slate-900');
+                toggleText.textContent = '실무 편집 복귀';
+                backupControls.classList.add('hidden');
+                addCatWrapper.classList.add('hidden');
+                resetDefaultBtn.classList.add('hidden');
+            } else {
+                badge.classList.add('hidden');
+                toggleBtn.classList.remove('bg-slate-800', 'hover:bg-slate-900');
+                toggleBtn.classList.add('bg-blue-600', 'hover:bg-blue-700');
+                toggleText.textContent = '보고용 모드';
+                backupControls.classList.remove('hidden');
+                addCatWrapper.classList.remove('hidden');
+                resetDefaultBtn.classList.remove('hidden');
+            }
+        }
+
+        function renderAll() {
+            updateHeaderUI();
+            if (state.activeMainTab === 'WORK') {
+                renderSummaryCards();
+                renderWorkFilterTabs();
+                renderDetailedCategories();
+            } else {
+                renderAccountCategoryTabs();
+                renderAccountsGrid();
+            }
+        }
+
+        // ---------------------------------------------------------------------
+        // 4. TAB 1: 업무 보고 및 투두 렌더링 & 로직
+        // ---------------------------------------------------------------------
+        function toggleReportMode() {
+            state.reportMode = !state.reportMode;
+            renderAll();
+            showToast(state.reportMode ? '보고용 프레젠테이션 모드로 전환되었습니다.' : '실무 편집 모드로 전환되었습니다.');
+        }
+
+        function toggleHideCompleted() {
+            state.hideCompleted = document.getElementById('hideCompletedToggle').checked;
+            renderDetailedCategories();
+        }
+
+        function renderSummaryCards() {
+            const grid = document.getElementById('summaryCardsGrid');
+            grid.innerHTML = '';
+
+            state.categories.forEach((cat, index) => {
+                const total = cat.tasks.length;
+                const done = cat.tasks.filter(t => t.completed).length;
+                const pct = total === 0 ? 0 : Math.round((done / total) * 100);
+                const isSelected = state.activeWorkFilter === cat.id;
+
+                const card = document.createElement('div');
+                card.className = `group relative bg-white rounded-xl border transition-all duration-200 p-5 flex flex-col justify-between cursor-pointer ${
+                    isSelected
+                        ? 'border-blue-500 ring-2 ring-blue-100 shadow-sm'
+                        : 'border-slate-200 hover:border-blue-300 hover:shadow-md'
+                }`;
+
+                card.onclick = (e) => {
+                    if (e.target.closest('button')) return;
+                    selectWorkFilter(cat.id, true);
+                };
+
+                const editButtonsHtml = state.reportMode ? '' : `
+                    <div class="flex items-center gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
+                        <button type="button" onclick="openCategoryModal('${cat.id}')" title="대분류 수정" class="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors cursor-pointer">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path>
+                            </svg>
+                        </button>
+                        <button type="button" onclick="confirmDeleteCategory('${cat.id}')" title="대분류 삭제" class="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+                            </svg>
+                        </button>
+                    </div>
+                `;
+
+                card.innerHTML = `
+                    <div>
+                        <div class="flex items-start justify-between gap-2 mb-2.5">
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-100">
+                                영역 0${index + 1}
+                            </span>
+                            ${editButtonsHtml}
+                        </div>
+                        <h3 class="text-base sm:text-lg font-bold text-slate-900 group-hover:text-blue-700 transition-colors mb-1.5">
+                            ${escapeHtml(cat.title)}
+                        </h3>
+                        <p class="text-xs sm:text-sm text-slate-600 leading-relaxed mb-4">
+                            ${escapeHtml(cat.role)}
+                        </p>
+                    </div>
+
+                    <div class="pt-3 border-t border-slate-100">
+                        <div class="flex items-center justify-between text-xs mb-1.5">
+                            <span class="font-medium text-slate-500">세부 실행 진행률</span>
+                            <span class="font-bold ${pct === 100 && total > 0 ? 'text-emerald-600' : 'text-blue-600'}">
+                                ${done}/${total} 완료 · ${pct}%
+                            </span>
+                        </div>
+                        <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                            <div class="h-full rounded-full transition-all duration-300 ${pct === 100 && total > 0 ? 'bg-emerald-500' : 'bg-blue-600'}" style="width: ${pct}%"></div>
+                        </div>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        function renderWorkFilterTabs() {
+            const container = document.getElementById('categoryFilterTabs');
+            container.innerHTML = '';
+
+            const allTab = document.createElement('button');
+            allTab.type = 'button';
+            const isAll = state.activeWorkFilter === 'ALL';
+            allTab.className = `px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-lg whitespace-nowrap transition-colors cursor-pointer ${
+                isAll
+                    ? 'bg-blue-600 text-white shadow-2xs'
+                    : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200'
+            }`;
+            allTab.textContent = `전체 보기 (${state.categories.length})`;
+            allTab.onclick = () => selectWorkFilter('ALL', false);
+            container.appendChild(allTab);
+
+            state.categories.forEach((cat, idx) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                const active = state.activeWorkFilter === cat.id;
+                btn.className = `px-3.5 py-2 text-xs sm:text-sm font-medium rounded-lg whitespace-nowrap transition-colors cursor-pointer ${
+                    active
+                        ? 'bg-blue-600 text-white font-semibold shadow-2xs'
+                        : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200'
+                }`;
+                btn.textContent = `0${idx + 1}. ${cat.title}`;
+                btn.onclick = () => selectWorkFilter(cat.id, false);
+                container.appendChild(btn);
+            });
+        }
+
+        function selectWorkFilter(filterId, shouldScroll) {
+            state.activeWorkFilter = filterId;
+            renderSummaryCards();
+            renderWorkFilterTabs();
+            renderDetailedCategories();
+
+            if (shouldScroll) {
+                const section = document.getElementById('operationalSection');
+                if (section) section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+        }
+
+        function getFreqBadgeStyle(freq) {
+            switch (freq) {
+                case '상시': return 'bg-slate-100 text-slate-700 border-slate-200';
+                case '주간': return 'bg-blue-50 text-blue-700 border-blue-200';
+                case '월간': return 'bg-indigo-50 text-indigo-700 border-indigo-200';
+                case '프로젝트': return 'bg-amber-50 text-amber-700 border-amber-200';
+                default: return 'bg-slate-100 text-slate-700 border-slate-200';
+            }
+        }
+
+        function renderDetailedCategories() {
+            const container = document.getElementById('detailedCategoriesContainer');
+            container.innerHTML = '';
+
+            const targetCategories = state.activeWorkFilter === 'ALL'
+                ? state.categories
+                : state.categories.filter(c => c.id === state.activeWorkFilter);
+
+            if (targetCategories.length === 0) {
+                container.innerHTML = `
+                    <div class="bg-white rounded-xl border border-slate-200 p-8 text-center text-slate-500 text-sm">
+                        표시할 업무 대분류가 없습니다. 상단의 [대분류 추가] 버튼을 눌러 업무 영역을 등록해 주세요.
+                    </div>
+                `;
+                return;
+            }
+
+            targetCategories.forEach((cat) => {
+                const originalIndex = state.categories.findIndex(c => c.id === cat.id);
+                const visibleTasks = state.hideCompleted
+                    ? cat.tasks.filter(t => !t.completed)
+                    : cat.tasks;
+
+                const card = document.createElement('div');
+                card.className = 'bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden';
+
+                const resetChecksBtnHtml = state.reportMode ? '' : `
+                    <button type="button" onclick="confirmResetCategoryChecks('${cat.id}')" title="주간/월간 반복 업무를 위해 체크를 일괄 해제합니다" class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-600 bg-slate-50 hover:bg-blue-50 hover:text-blue-700 border border-slate-200 hover:border-blue-200 rounded-lg transition-colors cursor-pointer shrink-0">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+                        </svg>
+                        체크 초기화
+                    </button>
+                `;
+
+                let tasksHtml = '';
+                if (visibleTasks.length === 0) {
+                    tasksHtml = `
+                        <div class="py-6 px-5 text-center text-xs sm:text-sm text-slate-400">
+                            ${cat.tasks.length > 0 ? '모든 항목이 완료되어 숨김 처리되었습니다.' : '등록된 세부 실행 항목이 없습니다. 아래에서 새 할 일을 추가해 보세요.'}
+                        </div>
+                    `;
+                } else {
+                    tasksHtml = `<ul class="divide-y divide-slate-100">`;
+                    visibleTasks.forEach(task => {
+                        const badgeClass = getFreqBadgeStyle(task.freq);
+                        const freqControlHtml = state.reportMode
+                            ? `<span class="inline-flex items-center justify-center px-2 py-0.5 text-xs font-semibold rounded border ${badgeClass} shrink-0">${escapeHtml(task.freq)}</span>`
+                            : `<select onchange="updateTaskFreq('${cat.id}', '${task.id}', this.value)" aria-label="업무 주기 선택" class="px-2 py-1 text-xs font-semibold rounded border ${badgeClass} focus:outline-none focus:ring-1 focus:ring-blue-500 cursor-pointer shrink-0">
+                                <option value="상시" ${task.freq === '상시' ? 'selected' : ''}>상시</option>
+                                <option value="주간" ${task.freq === '주간' ? 'selected' : ''}>주간</option>
+                                <option value="월간" ${task.freq === '월간' ? 'selected' : ''}>월간</option>
+                                <option value="프로젝트" ${task.freq === '프로젝트' ? 'selected' : ''}>프로젝트</option>
+                               </select>`;
+
+                        const memoControlHtml = state.reportMode
+                            ? (task.memo ? `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-blue-50/70 text-blue-800 text-xs font-medium border border-blue-100/80">📌 ${escapeHtml(task.memo)}</span>` : '')
+                            : `<div class="relative flex-1 sm:max-w-xs w-full">
+                                <input type="text" 
+                                    value="${escapeHtml(task.memo || '')}" 
+                                    onchange="updateTaskMemo('${cat.id}', '${task.id}', this.value)"
+                                    placeholder="실적/진행 메모 입력 (예: 245호 발행)"
+                                    class="w-full px-2.5 py-1.5 text-xs text-slate-700 bg-slate-50 hover:bg-slate-100/80 focus:bg-white border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors">
+                               </div>`;
+
+                        const deleteBtnHtml = state.reportMode ? '' : `
+                            <button type="button" onclick="deleteTask('${cat.id}', '${task.id}')" title="항목 삭제" class="p-1.5 text-slate-300 hover:text-red-500 hover:bg-red-50 rounded-md transition-colors cursor-pointer shrink-0">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path>
+                                </svg>
+                            </button>
+                        `;
+
+                        tasksHtml += `
+                            <li class="p-3.5 sm:px-5 hover:bg-slate-50/70 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                <div class="flex items-start sm:items-center gap-3 flex-1 min-w-0">
+                                    <input type="checkbox" 
+                                        ${task.completed ? 'checked' : ''} 
+                                        onchange="toggleTask('${cat.id}', '${task.id}')"
+                                        class="custom-checkbox mt-0.5 sm:mt-0"
+                                        aria-label="${escapeHtml(task.title)} 완료 체크">
+                                    ${freqControlHtml}
+                                    <span class="text-sm font-medium leading-snug break-keep ${task.completed ? 'line-through text-slate-400' : 'text-slate-800'}">
+                                        ${escapeHtml(task.title)}
+                                    </span>
+                                </div>
+
+                                <div class="flex items-center justify-end gap-2 pl-8 sm:pl-0 shrink-0">
+                                    ${memoControlHtml}
+                                    ${deleteBtnHtml}
+                                </div>
+                            </li>
+                        `;
+                    });
+                    tasksHtml += `</ul>`;
+                }
+
+                const addTaskFormHtml = state.reportMode ? '' : `
+                    <form onsubmit="addTask(event, '${cat.id}')" class="bg-slate-50/80 border-t border-slate-200/80 p-3.5 sm:px-5 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                        <select name="freq" aria-label="새 업무 주기" class="px-2.5 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            <option value="상시">상시</option>
+                            <option value="주간" selected>주간</option>
+                            <option value="월간">월간</option>
+                            <option value="프로젝트">프로젝트</option>
+                        </select>
+                        <input type="text" name="title" required placeholder="새로운 세부 업무 내용을 입력하세요..." class="flex-1 px-3 py-2 text-xs sm:text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <input type="text" name="memo" placeholder="초기 메모/목표 수치 (선택)" class="sm:w-56 px-3 py-2 text-xs sm:text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <button type="submit" class="inline-flex items-center justify-center gap-1 px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg shadow-2xs transition-colors cursor-pointer shrink-0">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"></path>
+                            </svg>
+                            추가
+                        </button>
+                    </form>
+                `;
+
+                card.innerHTML = `
+                    <div class="bg-slate-50/60 px-5 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <span class="text-xs font-bold text-blue-600 bg-blue-100/80 px-2 py-0.5 rounded">0${originalIndex + 1}</span>
+                                <h3 class="text-base font-bold text-slate-900">${escapeHtml(cat.title)}</h3>
+                            </div>
+                            <p class="text-xs text-slate-500 mt-1">${escapeHtml(cat.role)}</p>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            ${resetChecksBtnHtml}
+                        </div>
+                    </div>
+                    ${tasksHtml}
+                    ${addTaskFormHtml}
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        function toggleTask(catId, taskId) {
+            const cat = state.categories.find(c => c.id === catId);
+            if (!cat) return;
+            const task = cat.tasks.find(t => t.id === taskId);
+            if (!task) return;
+
+            task.completed = !task.completed;
+            saveState();
+            updateHeaderUI();
+            renderSummaryCards();
+            renderDetailedCategories();
+        }
+
+        function addTask(event, catId) {
+            event.preventDefault();
+            const form = event.target;
+            const freq = form.freq.value;
+            const title = form.title.value.trim();
+            const memo = form.memo.value.trim();
+            if (!title) return;
+
+            const cat = state.categories.find(c => c.id === catId);
+            if (!cat) return;
+
+            cat.tasks.push({
+                id: 't-' + Date.now() + '-' + Math.random().toString(36).substr(2, 4),
+                freq,
+                title,
+                memo,
+                completed: false
+            });
+
+            saveState();
+            renderAll();
+            showToast('세부 업무 항목이 추가되었습니다.');
+        }
+
+        function updateTaskFreq(catId, taskId, newFreq) {
+            const cat = state.categories.find(c => c.id === catId);
+            const task = cat?.tasks.find(t => t.id === taskId);
+            if (!task) return;
+            task.freq = newFreq;
+            saveState();
+            renderDetailedCategories();
+        }
+
+        function updateTaskMemo(catId, taskId, newMemo) {
+            const cat = state.categories.find(c => c.id === catId);
+            const task = cat?.tasks.find(t => t.id === taskId);
+            if (!task) return;
+            task.memo = newMemo.trim();
+            saveState();
+            showToast('실적 메모가 저장되었습니다.');
+        }
+
+        function deleteTask(catId, taskId) {
+            const cat = state.categories.find(c => c.id === catId);
+            if (!cat) return;
+            cat.tasks = cat.tasks.filter(t => t.id !== taskId);
+            saveState();
+            renderAll();
+            showToast('항목이 삭제되었습니다.');
+        }
+
+        function confirmResetCategoryChecks(catId) {
+            const cat = state.categories.find(c => c.id === catId);
+            if (!cat) return;
+
+            openConfirmModal(
+                '체크 상태 초기화',
+                `[${cat.title}] 영역의 모든 완료 체크를 해제하시겠습니까? (주간/월간 반복 업무 초기화용이며 항목과 메모는 유지됩니다.)`,
+                () => {
+                    cat.tasks.forEach(t => t.completed = false);
+                    saveState();
+                    renderAll();
+                    showToast(`[${cat.title}] 체크가 초기화되었습니다.`);
+                }
+            );
+        }
+
+        function openCategoryModal(catId = null) {
+            const modal = document.getElementById('categoryModal');
+            const titleEl = document.getElementById('categoryModalTitle');
+            const idInput = document.getElementById('editCategoryId');
+            const nameInput = document.getElementById('categoryNameInput');
+            const roleInput = document.getElementById('categoryRoleInput');
+
+            if (catId) {
+                const cat = state.categories.find(c => c.id === catId);
+                if (!cat) return;
+                titleEl.textContent = '대분류 정보 수정';
+                idInput.value = cat.id;
+                nameInput.value = cat.title;
+                roleInput.value = cat.role;
+            } else {
+                titleEl.textContent = '새 업무 대분류 추가';
+                idInput.value = '';
+                nameInput.value = '';
+                roleInput.value = '';
+            }
+
+            modal.classList.remove('hidden');
+            nameInput.focus();
+        }
+
+        function closeCategoryModal() {
+            document.getElementById('categoryModal').classList.add('hidden');
+        }
+
+        function saveCategory(event) {
+            event.preventDefault();
+            const id = document.getElementById('editCategoryId').value;
+            const title = document.getElementById('categoryNameInput').value.trim();
+            const role = document.getElementById('categoryRoleInput').value.trim();
+            if (!title || !role) return;
+
+            if (id) {
+                const cat = state.categories.find(c => c.id === id);
+                if (cat) {
+                    cat.title = title;
+                    cat.role = role;
+                    showToast('대분류 정보가 수정되었습니다.');
+                }
+            } else {
+                state.categories.push({
+                    id: 'cat-' + Date.now(),
+                    title,
+                    role,
+                    tasks: []
+                });
+                showToast('새 업무 대분류가 추가되었습니다.');
+            }
+
+            saveState();
+            closeCategoryModal();
+            renderAll();
+        }
+
+        function confirmDeleteCategory(catId) {
+            const cat = state.categories.find(c => c.id === catId);
+            if (!cat) return;
+
+            openConfirmModal(
+                '대분류 삭제',
+                `[${cat.title}] 대분류와 하위의 세부 할 일 ${cat.tasks.length}개를 모두 삭제하시겠습니까?`,
+                () => {
+                    state.categories = state.categories.filter(c => c.id !== catId);
+                    if (state.activeWorkFilter === catId) state.activeWorkFilter = 'ALL';
+                    saveState();
+                    renderAll();
+                    showToast('대분류가 삭제되었습니다.');
+                }
+            );
+        }
+
+        function copyReportSummary() {
+            const now = new Date();
+            const dateStr = `${now.getFullYear()}.${String(now.getMonth() + 1).padStart(2, '0')}.${String(now.getDate()).padStart(2, '0')}`;
+            let lines = [`[담당 업무 현황 보고 - ${dateStr}]`, ''];
+
+            state.categories.forEach((cat, idx) => {
+                const total = cat.tasks.length;
+                const done = cat.tasks.filter(t => t.completed).length;
+                const pct = total === 0 ? 0 : Math.round((done / total) * 100);
+
+                lines.push(`${idx + 1}. ${cat.title} (진행률: ${pct}% | ${done}/${total})`);
+                lines.push(`   - 핵심 역할: ${cat.role}`);
+                cat.tasks.forEach(t => {
+                    const statusMark = t.completed ? '완료' : '진행중';
+                    const memoStr = t.memo ? ` (${t.memo})` : '';
+                    lines.push(`   · [${t.freq}/${statusMark}] ${t.title}${memoStr}`);
+                });
+                lines.push('');
+            });
+
+            copyToClipboard(lines.join('\n').trim(), '보고용 업무 요약이 클립보드에 복사되었습니다.');
+        }
+
+        // ---------------------------------------------------------------------
+        // 5. TAB 2: 계정 · 담당자 관리 렌더링 & 로직
+        // ---------------------------------------------------------------------
+        const ACCOUNT_CATEGORIES = ['ALL', '광고·마케팅', '파트너사 포털', '이커머스·채널', '기타·사내'];
+
+        function renderAccountCategoryTabs() {
+            const container = document.getElementById('accountCategoryTabs');
+            container.innerHTML = '';
+
+            ACCOUNT_CATEGORIES.forEach(cat => {
+                const count = cat === 'ALL'
+                    ? state.accounts.length
+                    : state.accounts.filter(a => a.category === cat).length;
+
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                const active = state.activeAccountFilter === cat;
+                btn.className = `px-3 py-1.5 text-xs sm:text-sm font-medium rounded-lg whitespace-nowrap transition-colors cursor-pointer ${
+                    active
+                        ? 'bg-blue-600 text-white font-semibold shadow-2xs'
+                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200/70'
+                }`;
+                btn.textContent = `${cat === 'ALL' ? '전체' : cat} (${count})`;
+                btn.onclick = () => {
+                    state.activeAccountFilter = cat;
+                    renderAccountCategoryTabs();
+                    renderAccountsGrid();
+                };
+                container.appendChild(btn);
+            });
+        }
+
+        function handleAccountSearch(val) {
+            state.accountSearchQuery = val.trim().toLowerCase();
+            const clearBtn = document.getElementById('clearAccountSearchBtn');
+            if (state.accountSearchQuery) {
+                clearBtn.classList.remove('hidden');
+            } else {
+                clearBtn.classList.add('hidden');
+            }
+            renderAccountsGrid();
+        }
+
+        function clearAccountSearch() {
+            const input = document.getElementById('accountSearchInput');
+            input.value = '';
+            handleAccountSearch('');
+        }
+
+        function getAccountCategoryBadge(cat) {
+            switch (cat) {
+                case '광고·마케팅': return 'bg-blue-50 text-blue-700 border-blue-200';
+                case '파트너사 포털': return 'bg-indigo-50 text-indigo-700 border-indigo-200';
+                case '이커머스·채널': return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+                default: return 'bg-slate-100 text-slate-700 border-slate-200';
+            }
+        }
+
+        function renderAccountsGrid() {
+            const grid = document.getElementById('accountsGrid');
+            grid.innerHTML = '';
+
+            const filtered = state.accounts.filter(acc => {
+                const matchCat = state.activeAccountFilter === 'ALL' || acc.category === state.activeAccountFilter;
+                if (!matchCat) return false;
+
+                if (!state.accountSearchQuery) return true;
+                const q = state.accountSearchQuery;
+                return (
+                    (acc.service || '').toLowerCase().includes(q) ||
+                    (acc.loginId || '').toLowerCase().includes(q) ||
+                    (acc.managerName || '').toLowerCase().includes(q) ||
+                    (acc.managerContact || '').toLowerCase().includes(q) ||
+                    (acc.memo || '').toLowerCase().includes(q)
+                );
+            });
+
+            if (filtered.length === 0) {
+                grid.innerHTML = `
+                    <div class="col-span-full bg-white rounded-xl border border-slate-200 p-10 text-center space-y-2">
+                        <p class="text-sm font-medium text-slate-600">조건에 일치하는 계정 및 담당자 정보가 없습니다.</p>
+                        <p class="text-xs text-slate-400">검색어를 변경하거나 상단의 [새 계정 · 담당자 등록] 버튼을 눌러 추가해 주세요.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            filtered.forEach(acc => {
+                const isPwVisible = !!state.visiblePasswords[acc.id];
+                const maskedPw = acc.password ? '•'.repeat(Math.min(acc.password.length, 12)) : '미등록';
+                const badgeStyle = getAccountCategoryBadge(acc.category);
+
+                const card = document.createElement('div');
+                card.className = 'bg-white rounded-xl border border-slate-200 hover:border-blue-300 shadow-2xs hover:shadow-md transition-all p-5 flex flex-col justify-between space-y-4';
+
+                const urlLinkHtml = acc.url ? `
+                    <a href="${escapeHtml(acc.url)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:text-blue-800 bg-blue-50 hover:bg-blue-100 px-2.5 py-1 rounded-md transition-colors">
+                        <span>바로가기</span>
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path>
+                        </svg>
+                    </a>
+                ` : '';
+
+                card.innerHTML = `
+                    <div class="space-y-3.5">
+                        <!-- 상단: 분류 뱃지 + 수정/삭제 -->
+                        <div class="flex items-start justify-between gap-2">
+                            <span class="inline-flex items-center px-2.5 py-0.5 text-xs font-semibold rounded-md border ${badgeStyle}">
+                                ${escapeHtml(acc.category)}
+                            </span>
+                            <div class="flex items-center gap-1">
+                                ${urlLinkHtml}
+                                <button type="button" onclick="openAccountModal('${acc.id}')" title="정보 수정" class="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors cursor-pointer">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path>
+                                    </svg>
+                                </button>
+                                <button type="button" onclick="confirmDeleteAccount('${acc.id}')" title="삭제" class="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- 서비스명 -->
+                        <h3 class="text-base sm:text-lg font-bold text-slate-900 leading-snug">
+                            ${escapeHtml(acc.service)}
+                        </h3>
+
+                        <!-- 아이디 / 비밀번호 박스 -->
+                        <div class="bg-slate-50 rounded-lg border border-slate-200/80 p-3 space-y-2">
+                            <!-- ID 행 -->
+                            <div class="flex items-center justify-between gap-2 text-xs">
+                                <span class="text-slate-400 font-semibold w-12 shrink-0">ID</span>
+                                <span class="font-mono text-slate-800 font-medium truncate flex-1">${escapeHtml(acc.loginId || '미등록')}</span>
+                                ${acc.loginId ? `
+                                    <button type="button" onclick="copyAccountField('${acc.id}', 'loginId')" title="아이디 복사" class="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium text-slate-600 bg-white hover:bg-blue-50 hover:text-blue-600 border border-slate-200 rounded transition-colors cursor-pointer shrink-0">
+                                        복사
+                                    </button>
+                                ` : ''}
+                            </div>
+
+                            <!-- PW 행 -->
+                            <div class="flex items-center justify-between gap-2 text-xs pt-1.5 border-t border-slate-200/60">
+                                <span class="text-slate-400 font-semibold w-12 shrink-0">PW</span>
+                                <span class="font-mono text-slate-800 font-medium truncate flex-1 tracking-wider">
+                                    ${isPwVisible ? escapeHtml(acc.password || '미등록') : maskedPw}
+                                </span>
+                                ${acc.password ? `
+                                    <div class="flex items-center gap-1 shrink-0">
+                                        <button type="button" onclick="togglePasswordVisibility('${acc.id}')" title="${isPwVisible ? '비밀번호 숨기기' : '비밀번호 보기'}" class="p-1 text-slate-500 hover:text-blue-600 bg-white border border-slate-200 rounded transition-colors cursor-pointer">
+                                            ${isPwVisible
+                                                ? `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"></path></svg>`
+                                                : `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path></svg>`
+                                            }
+                                        </button>
+                                        <button type="button" onclick="copyAccountField('${acc.id}', 'password')" title="비밀번호 복사" class="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium text-slate-600 bg-white hover:bg-blue-50 hover:text-blue-600 border border-slate-200 rounded transition-colors cursor-pointer">
+                                            복사
+                                        </button>
+                                    </div>
+                                ` : ''}
+                            </div>
+                        </div>
+
+                        <!-- 담당자 정보 -->
+                        <div class="space-y-1.5 text-xs">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-slate-400 font-medium">담당자</span>
+                                <span class="font-semibold text-slate-800">${escapeHtml(acc.managerName || '-')}</span>
+                            </div>
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-slate-400 font-medium">연락처</span>
+                                <div class="flex items-center gap-1.5 min-w-0">
+                                    <span class="text-slate-700 truncate">${escapeHtml(acc.managerContact || '-')}</span>
+                                    ${acc.managerContact ? `
+                                        <button type="button" onclick="copyAccountField('${acc.id}', 'managerContact')" title="연락처 복사" class="px-1.5 py-0.5 text-[11px] text-blue-600 hover:bg-blue-50 rounded border border-blue-100 cursor-pointer shrink-0">
+                                            복사
+                                        </button>
+                                    ` : ''}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 하단 메모 -->
+                    ${acc.memo ? `
+                        <div class="pt-3 border-t border-slate-100 text-xs text-slate-500 leading-relaxed">
+                            <span class="font-semibold text-slate-600">메모:</span> ${escapeHtml(acc.memo)}
+                        </div>
+                    ` : ''}
+                `;
+
+                grid.appendChild(card);
+            });
+        }
+
+        function togglePasswordVisibility(accId) {
+            state.visiblePasswords[accId] = !state.visiblePasswords[accId];
+            renderAccountsGrid();
+        }
+
+        function copyAccountField(accId, fieldKey) {
+            const acc = state.accounts.find(a => a.id === accId);
+            if (!acc || !acc[fieldKey]) return;
+
+            const labelMap = {
+                loginId: '아이디',
+                password: '비밀번호',
+                managerContact: '담당자 연락처'
+            };
+            copyToClipboard(acc[fieldKey], `[${acc.service}] ${labelMap[fieldKey]}가 복사되었습니다.`);
+        }
+
+        function openAccountModal(accId = null) {
+            const modal = document.getElementById('accountModal');
+            const titleEl = document.getElementById('accountModalTitle');
+
+            if (accId) {
+                const acc = state.accounts.find(a => a.id === accId);
+                if (!acc) return;
+                titleEl.textContent = '계정 · 담당자 정보 수정';
+                document.getElementById('editAccountId').value = acc.id;
+                document.getElementById('accCategoryInput').value = acc.category;
+                document.getElementById('accServiceInput').value = acc.service;
+                document.getElementById('accUrlInput').value = acc.url || '';
+                document.getElementById('accLoginIdInput').value = acc.loginId || '';
+                document.getElementById('accPasswordInput').value = acc.password || '';
+                document.getElementById('accManagerNameInput').value = acc.managerName || '';
+                document.getElementById('accManagerContactInput').value = acc.managerContact || '';
+                document.getElementById('accMemoInput').value = acc.memo || '';
+            } else {
+                titleEl.textContent = '새 계정 · 담당자 등록';
+                document.getElementById('accountForm').reset();
+                document.getElementById('editAccountId').value = '';
+            }
+
+            modal.classList.remove('hidden');
+            document.getElementById('accServiceInput').focus();
+        }
+
+        function closeAccountModal() {
+            document.getElementById('accountModal').classList.add('hidden');
+        }
+
+        function saveAccount(event) {
+            event.preventDefault();
+            const id = document.getElementById('editAccountId').value;
+            const payload = {
+                category: document.getElementById('accCategoryInput').value,
+                service: document.getElementById('accServiceInput').value.trim(),
+                url: document.getElementById('accUrlInput').value.trim(),
+                loginId: document.getElementById('accLoginIdInput').value.trim(),
+                password: document.getElementById('accPasswordInput').value.trim(),
+                managerName: document.getElementById('accManagerNameInput').value.trim(),
+                managerContact: document.getElementById('accManagerContactInput').value.trim(),
+                memo: document.getElementById('accMemoInput').value.trim()
+            };
+
+            if (!payload.service) return;
+
+            if (id) {
+                const idx = state.accounts.findIndex(a => a.id === id);
+                if (idx !== -1) {
+                    state.accounts[idx] = { id, ...payload };
+                    showToast('계정 및 담당자 정보가 수정되었습니다.');
+                }
+            } else {
+                state.accounts.unshift({
+                    id: 'acc-' + Date.now(),
+                    ...payload
+                });
+                showToast('새 계정 및 담당자 정보가 등록되었습니다.');
+            }
+
+            saveState();
+            closeAccountModal();
+            renderAll();
+        }
+
+        function confirmDeleteAccount(accId) {
+            const acc = state.accounts.find(a => a.id === accId);
+            if (!acc) return;
+
+            openConfirmModal(
+                '계정 · 담당자 삭제',
+                `[${acc.service}] 항목을 삭제하시겠습니까?`,
+                () => {
+                    state.accounts = state.accounts.filter(a => a.id !== accId);
+                    saveState();
+                    renderAll();
+                    showToast('항목이 삭제되었습니다.');
+                }
+            );
+        }
+
+        // ---------------------------------------------------------------------
+        // 6. 통합 JSON 백업 / 불러오기 & 공통 유틸리티
+        // ---------------------------------------------------------------------
+        function exportJSON() {
+            const exportPayload = {
+                version: 2,
+                exportedAt: new Date().toISOString(),
+                categories: state.categories,
+                accounts: state.accounts
+            };
+            const dataStr = JSON.stringify(exportPayload, null, 2);
+            const blob = new Blob([dataStr], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+
+            const now = new Date();
+            const dateTag = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `업무및계정_통합백업_${dateTag}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+
+            showToast('업무 및 계정 통합 JSON 백업 파일이 저장되었습니다.');
+        }
+
+        function importJSON(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    // v1 배열 형식과 v2 객체 형식 모두 호환
+                    if (Array.isArray(parsed)) {
+                        state.categories = parsed;
+                        state.activeWorkFilter = 'ALL';
+                        saveState();
+                        renderAll();
+                        showToast('기존 업무 백업 데이터를 불러왔습니다.');
+                    } else if (parsed && Array.isArray(parsed.categories)) {
+                        state.categories = parsed.categories;
+                        if (Array.isArray(parsed.accounts)) {
+                            state.accounts = parsed.accounts;
+                        }
+                        state.activeWorkFilter = 'ALL';
+                        state.activeAccountFilter = 'ALL';
+                        saveState();
+                        renderAll();
+                        showToast('업무 및 계정 통합 백업 데이터를 불러왔습니다.');
+                    } else {
+                        showToast('올바른 형식의 백업 파일이 아닙니다.', 'error');
+                    }
+                } catch (err) {
+                    showToast('파일을 읽는 중 오류가 발생했습니다.', 'error');
+                }
+                event.target.value = '';
+            };
+            reader.readAsText(file);
+        }
+
+        function openResetConfirmModal() {
+            openConfirmModal(
+                '초기 샘플 데이터 복원',
+                '현재 작성된 업무 리스트와 계정·담당자 데이터를 모두 지우고 기본 샘플 데이터로 초기화하시겠습니까?',
+                () => {
+                    state.categories = JSON.parse(JSON.stringify(DEFAULT_CATEGORIES));
+                    state.accounts = JSON.parse(JSON.stringify(DEFAULT_ACCOUNTS));
+                    state.activeWorkFilter = 'ALL';
+                    state.activeAccountFilter = 'ALL';
+                    saveState();
+                    renderAll();
+                    showToast('초기 샘플 데이터로 복원되었습니다.');
+                }
+            );
+        }
+
+        function copyToClipboard(text, successMsg) {
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            textarea.style.position = 'fixed';
+            textarea.style.left = '-9999px';
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+                document.execCommand('copy');
+                showToast(successMsg);
+            } catch (err) {
+                showToast('복사에 실패했습니다. 다시 시도해 주세요.', 'error');
+            }
+            document.body.removeChild(textarea);
+        }
+
+        let pendingConfirmCallback = null;
+
+        function openConfirmModal(title, message, onConfirm) {
+            document.getElementById('confirmModalTitle').textContent = title;
+            document.getElementById('confirmModalMessage').textContent = message;
+            pendingConfirmCallback = onConfirm;
+            document.getElementById('confirmModal').classList.remove('hidden');
+        }
+
+        function closeConfirmModal() {
+            document.getElementById('confirmModal').classList.add('hidden');
+            pendingConfirmCallback = null;
+        }
+
+        document.getElementById('confirmModalActionBtn').onclick = () => {
+            if (typeof pendingConfirmCallback === 'function') {
+                pendingConfirmCallback();
+            }
+            closeConfirmModal();
+        };
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            const bgClass = type === 'error' ? 'bg-red-600' : 'bg-slate-900';
+
+            toast.className = `${bgClass} text-white text-xs sm:text-sm font-medium px-4 py-2.5 rounded-full shadow-lg flex items-center gap-2 toast-animate whitespace-nowrap`;
+            toast.innerHTML = `
+                <svg class="w-4 h-4 text-blue-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"></path>
+                </svg>
+                <span>${escapeHtml(message)}</span>
+            `;
+
+            container.innerHTML = '';
+            container.appendChild(toast);
+        }
+
+        function escapeHtml(str) {
+            if (str === null || str === undefined) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        // 앱 시작
+        window.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>
