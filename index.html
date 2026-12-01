@@ -15,6 +15,9 @@
     .tab-active { background-color: #2563eb; color: #ffffff; border-color: #2563eb; box-shadow: 0 2px 6px rgba(37, 99, 235, 0.25); }
     .tab-inactive { background-color: #ffffff; color: #475569; border-color: #cbd5e1; }
     .tab-inactive:hover { background-color: #f1f5f9; color: #1e293b; }
+    .inline-edit-input { background: transparent; border: 1px solid transparent; border-radius: 0.375rem; transition: all 0.15s; }
+    .inline-edit-input:hover { border-color: #cbd5e1; background-color: #ffffff; }
+    .inline-edit-input:focus { border-color: #2563eb; background-color: #ffffff; outline: none; box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15); }
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
@@ -55,7 +58,7 @@
       </div>
     </div>
 
-    <!-- 메인 3단 네비게이션 탭 (항상 눈에 띄게 독립 배치) -->
+    <!-- 메인 3단 네비게이션 탭 -->
     <div class="bg-slate-50 border-t border-slate-200">
       <div class="max-w-7xl mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap gap-2">
         <button onclick="switchTab('tasks')" id="tab-btn-tasks" class="tab-active px-4 py-2 rounded-lg text-sm font-bold border transition flex items-center gap-2">
@@ -130,14 +133,14 @@
     </section>
 
     <!-- ========================================== -->
-    <!-- TAB 2: 히스토리 (자유 수정 및 경력기술서)   -->
+    <!-- TAB 2: 히스토리 (표 안에서 즉시 수정 가능)  -->
     <!-- ========================================== -->
     <section id="view-history" class="hidden space-y-5">
       <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-4 sm:p-5">
         <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100">
           <div>
-            <h2 class="text-base font-bold text-slate-800">🗂️ 누적 업무 실적 히스토리 (자유 수정 가능)</h2>
-            <p class="text-xs text-slate-500 mt-0.5">완료 체크된 업무가 자동 기록되며, 직접 추가하거나 제목·날짜·성과 수치를 자유롭게 수정할 수 있습니다.</p>
+            <h2 class="text-base font-bold text-slate-800">🗂️ 누적 업무 실적 히스토리 (클릭해서 즉시 수정 가능)</h2>
+            <p class="text-xs text-slate-500 mt-0.5">표 안의 날짜, 대분류, 업무 내용, 성과 메모를 클릭하면 바로 수정되고 자동 저장됩니다.</p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <button onclick="openHistoryModal()" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-blue-600 text-white hover:bg-blue-700 transition shadow-sm">
@@ -162,17 +165,17 @@
           <button onclick="resetHistoryFilters()" class="px-2.5 py-1.5 rounded-lg text-xs text-slate-500 hover:bg-slate-100 border border-slate-200">필터 초기화</button>
         </div>
 
-        <!-- 히스토리 테이블 -->
+        <!-- 히스토리 테이블 (인라인 직접 수정 지원) -->
         <div class="mt-4 overflow-x-auto">
           <table class="w-full text-left border-collapse">
             <thead>
               <tr class="bg-slate-50 border-y border-slate-200 text-xs font-bold text-slate-600">
-                <th class="py-2.5 px-3 w-36">기간 (시작 → 완료)</th>
-                <th class="py-2.5 px-3 w-40">대분류</th>
-                <th class="py-2.5 px-3 w-20">구분</th>
-                <th class="py-2.5 px-3">수행 업무 내용</th>
-                <th class="py-2.5 px-3 w-56">성과 · 수치 메모</th>
-                <th class="py-2.5 px-3 w-24 text-center">관리</th>
+                <th class="py-2.5 px-2.5 w-36">시작일 / 완료일</th>
+                <th class="py-2.5 px-2.5 w-44">대분류</th>
+                <th class="py-2.5 px-2.5 w-24">구분</th>
+                <th class="py-2.5 px-2.5 min-w-[220px]">수행 업무 내용 (클릭 수정)</th>
+                <th class="py-2.5 px-2.5 min-w-[200px]">성과 · 수치 메모 (클릭 수정)</th>
+                <th class="py-2.5 px-2.5 w-24 text-center">관리</th>
               </tr>
             </thead>
             <tbody id="historyTableBody" class="divide-y divide-slate-100 text-xs"></tbody>
@@ -216,14 +219,14 @@
   </main>
 
   <!-- ========================================== -->
-  <!-- MODALS (히스토리 수정 / 계정 추가 / 클라우드) -->
+  <!-- MODALS (히스토리 추가/상세수정 / 계정 / 클라우드) -->
   <!-- ========================================== -->
 
-  <!-- 1. 히스토리 추가/수정 모달 -->
+  <!-- 1. 히스토리 추가/상세수정 모달 -->
   <div id="historyModal" class="hidden fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4">
     <div class="bg-white rounded-xl max-w-lg w-full p-5 shadow-xl space-y-4">
       <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-        <h3 id="historyModalTitle" class="text-base font-bold text-slate-800">실적 히스토리 수정</h3>
+        <h3 id="historyModalTitle" class="text-base font-bold text-slate-800">실적 히스토리 상세 수정</h3>
         <button onclick="closeModal('historyModal')" class="text-slate-400 hover:text-slate-600 text-lg">✕</button>
       </div>
       <form onsubmit="saveHistoryItem(event)" class="space-y-3 text-xs">
@@ -388,7 +391,6 @@
   <script>
     const TODAY = new Date().toISOString().slice(0, 10);
 
-    // 기본 데이터 구조
     const DEFAULT_DATA = {
       categories: [
         { id: 'cat1', name: '디지털 광고 및 유입 관리', desc: '검색광고(파워링크/구글), GFA 운영 및 키워드·단가 최적화' },
@@ -413,7 +415,6 @@
     let db = null;
     let unsubscribeSnapshot = null;
 
-    // 초기화 실행
     window.addEventListener('DOMContentLoaded', () => {
       document.getElementById('newTaskStart').value = TODAY;
       renderAll();
@@ -424,10 +425,9 @@
       const t = document.getElementById('toast');
       t.textContent = msg;
       t.classList.remove('opacity-0');
-      setTimeout(() => t.classList.add('opacity-0'), 2400);
+      setTimeout(() => t.classList.add('opacity-0'), 2200);
     }
 
-    // 데이터 저장 (로컬 + 클라우드)
     async function saveData(skipCloud = false) {
       localStorage.setItem('workDashboardData_v3', JSON.stringify(appData));
       updateBadges();
@@ -452,7 +452,6 @@
       document.getElementById('badge-accounts').textContent = appData.accounts.length;
     }
 
-    // 탭 전환
     function switchTab(tabName) {
       ['tasks', 'history', 'accounts'].forEach(name => {
         document.getElementById(`view-${name}`).classList.toggle('hidden', name !== tabName);
@@ -630,7 +629,6 @@
       task.done = !task.done;
       if (task.done) {
         task.endDate = TODAY;
-        // 완료 체크 즉시 히스토리 탭에 영구 복제 저장
         appData.history.unshift({
           id: 'h_' + Date.now(),
           catId: task.catId,
@@ -707,8 +705,16 @@
     }
 
     // ==========================================
-    // TAB 2: 히스토리 (자유 수정, 직접 추가, 추출)
+    // TAB 2: 히스토리 (표 안에서 인라인 수정 + 모달)
     // ==========================================
+    function updateHistoryInline(id, field, value) {
+      const item = appData.history.find(h => h.id === id);
+      if (!item) return;
+      item[field] = value;
+      saveData();
+      showToast('히스토리 변경사항이 저장되었습니다.');
+    }
+
     function renderHistory() {
       const tbody = document.getElementById('historyTableBody');
       if (!tbody) return;
@@ -733,21 +739,45 @@
       }
 
       filtered.forEach(item => {
-        const cat = appData.categories.find(c => c.id === item.catId);
-        const catName = cat ? cat.name : '기타 업무';
+        const catOptions = appData.categories.map(c =>
+          `<option value="${c.id}" ${c.id === item.catId ? 'selected' : ''}>${escapeHtml(c.name)}</option>`
+        ).join('');
+
+        const cycleOptions = ['상시', '주간', '월간', '프로젝트'].map(cy =>
+          `<option value="${cy}" ${cy === (item.cycle || '상시') ? 'selected' : ''}>${cy}</option>`
+        ).join('');
+
         const tr = document.createElement('tr');
-        tr.className = 'hover:bg-slate-50 transition';
+        tr.className = 'hover:bg-slate-50/80 transition';
         tr.innerHTML = `
-          <td class="py-2.5 px-3 text-[11px] text-slate-500 whitespace-nowrap">
-            <div>시작: ${escapeHtml(item.startDate || '-')}</div>
-            <div class="font-bold text-blue-700">완료: ${escapeHtml(item.endDate || '-')}</div>
+          <td class="py-2 px-2.5 text-[11px] text-slate-500 whitespace-nowrap space-y-1">
+            <div class="flex items-center gap-1">
+              <span class="text-slate-400">시:</span>
+              <input type="date" value="${escapeHtml(item.startDate || '')}" onchange="updateHistoryInline('${item.id}', 'startDate', this.value)" class="inline-edit-input px-1 py-0.5 text-[11px] text-slate-600" />
+            </div>
+            <div class="flex items-center gap-1">
+              <span class="text-blue-600 font-bold">완:</span>
+              <input type="date" value="${escapeHtml(item.endDate || '')}" onchange="updateHistoryInline('${item.id}', 'endDate', this.value)" class="inline-edit-input px-1 py-0.5 text-[11px] font-bold text-blue-700" />
+            </div>
           </td>
-          <td class="py-2.5 px-3 font-semibold text-slate-700">${escapeHtml(catName)}</td>
-          <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded bg-slate-100 text-slate-600 text-[11px]">${escapeHtml(item.cycle || '상시')}</span></td>
-          <td class="py-2.5 px-3 font-medium text-slate-900">${escapeHtml(item.title)}</td>
-          <td class="py-2.5 px-3 text-slate-600">${escapeHtml(item.memo || '-')}</td>
-          <td class="py-2.5 px-3 text-center whitespace-nowrap">
-            <button onclick="openHistoryModal('${item.id}')" class="px-2 py-1 rounded bg-blue-50 text-blue-600 hover:bg-blue-100 font-semibold mr-1">수정</button>
+          <td class="py-2 px-2.5">
+            <select onchange="updateHistoryInline('${item.id}', 'catId', this.value)" class="inline-edit-input w-full px-1.5 py-1 text-xs font-semibold text-slate-700">
+              ${catOptions}
+            </select>
+          </td>
+          <td class="py-2 px-2.5">
+            <select onchange="updateHistoryInline('${item.id}', 'cycle', this.value)" class="inline-edit-input w-full px-1.5 py-1 text-[11px] text-slate-600">
+              ${cycleOptions}
+            </select>
+          </td>
+          <td class="py-2 px-2.5">
+            <input type="text" value="${escapeHtml(item.title || '')}" onchange="updateHistoryInline('${item.id}', 'title', this.value)" class="inline-edit-input w-full px-2 py-1 text-xs font-medium text-slate-900" />
+          </td>
+          <td class="py-2 px-2.5">
+            <input type="text" value="${escapeHtml(item.memo || '')}" onchange="updateHistoryInline('${item.id}', 'memo', this.value)" placeholder="메모 입력..." class="inline-edit-input w-full px-2 py-1 text-xs text-slate-600" />
+          </td>
+          <td class="py-2 px-2.5 text-center whitespace-nowrap">
+            <button onclick="openHistoryModal('${item.id}')" class="px-2 py-1 rounded bg-blue-50 text-blue-600 hover:bg-blue-100 font-semibold mr-1" title="창으로 크게 수정">상세</button>
             <button onclick="deleteHistoryItem('${item.id}')" class="px-2 py-1 rounded bg-rose-50 text-rose-600 hover:bg-rose-100 font-semibold">삭제</button>
           </td>
         `;
@@ -761,7 +791,7 @@
       if (histId) {
         const item = appData.history.find(h => h.id === histId);
         if (!item) return;
-        document.getElementById('historyModalTitle').textContent = '실적 히스토리 자유 수정';
+        document.getElementById('historyModalTitle').textContent = '실적 히스토리 상세 수정';
         document.getElementById('editHistId').value = item.id;
         document.getElementById('editHistCat').value = item.catId;
         document.getElementById('editHistCycle').value = item.cycle || '상시';
@@ -1131,7 +1161,6 @@
       try {
         return JSON.parse(cleaned);
       } catch (e) {
-        // 따옴표 없는 JS 객체 형태 파싱 지원
         return Function('"use strict";return (' + cleaned + ')')();
       }
     }
