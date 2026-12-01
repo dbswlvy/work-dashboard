@@ -194,23 +194,24 @@
         <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100">
           <div>
             <h2 class="text-base font-bold text-slate-800">🔐 담당자 및 아이디 · 비밀번호 통합 관리</h2>
-            <p class="text-xs text-slate-500 mt-0.5">비밀번호는 기본 마스킹 처리되며, 클릭 한 번으로 아이디·비밀번호·연락처를 클립보드에 복사할 수 있습니다.</p>
+            <p class="text-xs text-slate-500 mt-0.5">비밀번호는 기본 마스킹 처리되며, 카드 상단 분류를 클릭해 즉시 카테고리를 바꿀 수 있습니다.</p>
           </div>
-          <button onclick="openAccountModal()" class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-blue-600 text-white hover:bg-blue-700 transition shadow-sm">
-            + 새 계정 · 담당자 등록
-          </button>
+          <div class="flex flex-wrap items-center gap-2">
+            <button onclick="openAccCatModal()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-300 text-slate-700 hover:bg-slate-50">
+              ⚙️ 분류 편집
+            </button>
+            <button onclick="openAccountModal()" class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-blue-600 text-white hover:bg-blue-700 transition shadow-sm">
+              + 새 계정 · 담당자 등록
+            </button>
+          </div>
         </div>
 
-        <!-- 검색 및 카테고리 필터 -->
-        <div class="mt-4 flex flex-wrap items-center gap-2">
-          <select id="accountFilterCat" onchange="renderAccounts()" class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs bg-white">
-            <option value="ALL">전체 분류</option>
-            <option value="광고·마케팅">광고·마케팅</option>
-            <option value="파트너사 포털">파트너사 포털</option>
-            <option value="이커머스·채널">이커머스·채널</option>
-            <option value="사내·기타">사내·기타</option>
-          </select>
-          <input type="text" id="accountSearch" oninput="renderAccounts()" placeholder="서비스명, 아이디, 담당자 이름, 연락처, 메모 검색..." class="flex-1 min-w-[200px] px-3 py-1.5 rounded-lg border border-slate-300 text-xs bg-white" />
+        <!-- 분류 빠른 탭 + 검색 -->
+        <div class="mt-4 space-y-3">
+          <div id="accountCategoryPills" class="flex flex-wrap items-center gap-1.5"></div>
+          <div class="flex items-center gap-2">
+            <input type="text" id="accountSearch" oninput="renderAccounts()" placeholder="서비스명(예: 카페24, 인쇄업체), 아이디, 담당자 이름, 연락처, 메모 검색..." class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs bg-white focus:outline-none focus:border-blue-500" />
+          </div>
         </div>
 
         <!-- 계정 카드 리스트 -->
@@ -221,7 +222,7 @@
   </main>
 
   <!-- ========================================== -->
-  <!-- MODALS (실제업무 상세수정 / 히스토리 / 계정 / 클라우드) -->
+  <!-- MODALS                                     -->
   <!-- ========================================== -->
 
   <!-- 0. 실제 업무 상세 수정 모달 -->
@@ -336,26 +337,21 @@
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label class="block font-semibold text-slate-700 mb-1">분류</label>
-            <select id="editAccCat" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white">
-              <option value="광고·마케팅">광고·마케팅</option>
-              <option value="파트너사 포털">파트너사 포털</option>
-              <option value="이커머스·채널">이커머스·채널</option>
-              <option value="사내·기타">사내·기타</option>
-            </select>
+            <select id="editAccCat" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white"></select>
           </div>
           <div>
-            <label class="block font-semibold text-slate-700 mb-1">서비스 / 파트너사명 *</label>
-            <input type="text" id="editAccService" required placeholder="예: Adobe 파트너 포털" class="w-full px-3 py-2 rounded-lg border border-slate-300" />
+            <label class="block font-semibold text-slate-700 mb-1">서비스 / 업체명 *</label>
+            <input type="text" id="editAccService" required placeholder="예: 카페24 호스팅, 명함 인쇄소" class="w-full px-3 py-2 rounded-lg border border-slate-300" />
           </div>
         </div>
         <div>
-          <label class="block font-semibold text-slate-700 mb-1">접속 URL (선택)</label>
-          <input type="url" id="editAccUrl" placeholder="https://..." class="w-full px-3 py-2 rounded-lg border border-slate-300" />
+          <label class="block font-semibold text-slate-700 mb-1">접속 URL / FTP 주소 (선택)</label>
+          <input type="text" id="editAccUrl" placeholder="https://... 또는 ftp://..." class="w-full px-3 py-2 rounded-lg border border-slate-300" />
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label class="block font-semibold text-slate-700 mb-1">아이디 (ID / 이메일)</label>
-            <input type="text" id="editAccUser" placeholder="marketing@company.co.kr" class="w-full px-3 py-2 rounded-lg border border-slate-300" />
+            <input type="text" id="editAccUser" placeholder="아이디 입력" class="w-full px-3 py-2 rounded-lg border border-slate-300" />
           </div>
           <div>
             <label class="block font-semibold text-slate-700 mb-1">비밀번호</label>
@@ -363,11 +359,11 @@
           </div>
         </div>
         <div class="border-t border-slate-100 pt-2">
-          <p class="font-bold text-slate-700 mb-2">담당자 정보 (선택)</p>
+          <p class="font-bold text-slate-700 mb-2">담당자 정보 (외주·인쇄·대행사 등)</p>
           <div class="grid grid-cols-2 gap-3">
             <div>
               <label class="block font-semibold text-slate-600 mb-1">담당자 성함 / 직급</label>
-              <input type="text" id="editAccManager" placeholder="예: 김OO 매니저" class="w-full px-3 py-2 rounded-lg border border-slate-300" />
+              <input type="text" id="editAccManager" placeholder="예: 김OO 과장" class="w-full px-3 py-2 rounded-lg border border-slate-300" />
             </div>
             <div>
               <label class="block font-semibold text-slate-600 mb-1">연락처 (전화 / 이메일)</label>
@@ -377,7 +373,7 @@
         </div>
         <div>
           <label class="block font-semibold text-slate-700 mb-1">비고 / 특이사항 메모</label>
-          <textarea id="editAccMemo" rows="2" placeholder="예: 2차 인증 번호 담당자 수신 필요, MDF 정산 담당" class="w-full px-3 py-2 rounded-lg border border-slate-300"></textarea>
+          <textarea id="editAccMemo" rows="2" placeholder="예: 명함·달력 전담 인쇄소, FTP 포트 21, 2차 인증 번호 담당자 수신" class="w-full px-3 py-2 rounded-lg border border-slate-300"></textarea>
         </div>
         <div class="flex justify-end gap-2 pt-2">
           <button type="button" onclick="closeModal('accountModal')" class="px-4 py-2 rounded-lg border border-slate-300 text-slate-600 hover:bg-slate-50">취소</button>
@@ -387,7 +383,28 @@
     </div>
   </div>
 
-  <!-- 3. 대분류 관리 모달 -->
+  <!-- 2-1. 계정 분류 편집 모달 -->
+  <div id="accCatModal" class="hidden fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl max-w-md w-full p-5 shadow-xl space-y-4 max-h-[85vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <h3 class="text-base font-bold text-slate-800">계정 · 담당자 분류 편집</h3>
+        <button onclick="closeModal('accCatModal')" class="text-slate-400 hover:text-slate-600 text-lg">✕</button>
+      </div>
+      <div id="accCatEditList" class="space-y-2 text-xs"></div>
+      <div class="border-t border-slate-100 pt-3">
+        <p class="font-bold text-slate-700 text-xs mb-2">+ 새 분류 추가</p>
+        <div class="flex gap-2">
+          <input type="text" id="newAccCatName" placeholder="예: 인쇄·제작처" class="flex-1 px-2.5 py-1.5 rounded border border-slate-300 text-xs" />
+          <button onclick="addAccCategory()" class="px-3 py-1.5 rounded bg-blue-600 text-white text-xs font-bold">추가</button>
+        </div>
+      </div>
+      <div class="flex justify-end pt-2">
+        <button onclick="closeModal('accCatModal')" class="px-4 py-1.5 rounded-lg bg-slate-800 text-white text-xs font-bold">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. 업무 대분류 관리 모달 -->
   <div id="categoryModal" class="hidden fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4">
     <div class="bg-white rounded-xl max-w-lg w-full p-5 shadow-xl space-y-4 max-h-[90vh] overflow-y-auto">
       <div class="flex items-center justify-between border-b border-slate-100 pb-3">
@@ -443,6 +460,14 @@
   <script>
     const TODAY = new Date().toISOString().slice(0, 10);
 
+    const DEFAULT_ACC_CATEGORIES = [
+      '웹·서버·호스팅',
+      '광고·채널·스토어',
+      '파트너·소프트웨어',
+      '외주·인쇄·대행사',
+      '기타·분류미정'
+    ];
+
     const DEFAULT_DATA = {
       categories: [
         { id: 'cat1', name: '디지털 광고 · 유입 및 리드 관리', desc: '검색·배너 광고 운영 최적화 및 인바운드 고객 문의 영업 연계' },
@@ -466,11 +491,17 @@
         { id: 't12', catId: 'cat4', cycle: '프로젝트', title: '[분기] Adobe MDF 캠페인 기획 및 세미나 운영', startDate: TODAY, endDate: '', done: false, memo: '' }
       ],
       history: [],
+      accountCategories: [...DEFAULT_ACC_CATEGORIES],
       accounts: []
     };
 
     let appData = JSON.parse(localStorage.getItem('workDashboardData_v3')) || JSON.parse(JSON.stringify(DEFAULT_DATA));
+    if (!appData.accountCategories || appData.accountCategories.length === 0) {
+      appData.accountCategories = [...DEFAULT_ACC_CATEGORIES];
+    }
+
     let selectedCategoryFilter = 'ALL';
+    let selectedAccCatFilter = 'ALL';
     let db = null;
     let unsubscribeSnapshot = null;
     let draggedTaskId = null;
@@ -560,10 +591,25 @@
         });
         if (prev) el.value = prev;
       });
+
+      const accCatSelect = document.getElementById('editAccCat');
+      if (accCatSelect) {
+        const prevAcc = accCatSelect.value;
+        accCatSelect.innerHTML = '';
+        appData.accountCategories.forEach(catName => {
+          const opt = document.createElement('option');
+          opt.value = catName;
+          opt.textContent = catName;
+          accCatSelect.appendChild(opt);
+        });
+        if (prevAcc && appData.accountCategories.includes(prevAcc)) {
+          accCatSelect.value = prevAcc;
+        }
+      }
     }
 
     // ==========================================
-    // TAB 1: 대분류 카드 & 투두리스트 (순서 변경 지원)
+    // TAB 1: 대분류 카드 & 투두리스트
     // ==========================================
     function renderCategoryCards() {
       const container = document.getElementById('categoryCards');
@@ -611,12 +657,10 @@
       renderTasks();
     }
 
-    // 세부분류 순서 변경 (버튼 위/아래 이동)
     function moveTaskOrder(taskId, direction) {
       const target = appData.tasks.find(t => t.id === taskId);
       if (!target) return;
 
-      // 같은 대분류 + 같은 완료 상태 그룹 내에서 인덱스 찾기
       const siblings = appData.tasks.filter(t => t.catId === target.catId && t.done === target.done);
       const localIdx = siblings.findIndex(t => t.id === taskId);
       const swapLocalIdx = localIdx + direction;
@@ -631,7 +675,6 @@
       renderTasks();
     }
 
-    // 세부분류 순서 변경 (드래그 앤 드롭)
     function handleTaskDragStart(e, taskId) {
       draggedTaskId = taskId;
       e.dataTransfer.effectAllowed = 'move';
@@ -655,7 +698,6 @@
       const toIdx = appData.tasks.findIndex(t => t.id === targetTaskId);
       if (fromIdx === -1 || toIdx === -1) return;
 
-      // 다른 대분류로 드래그한 경우 대분류 ID도 자동 맞춰줌
       appData.tasks[fromIdx].catId = appData.tasks[toIdx].catId;
 
       const [moved] = appData.tasks.splice(fromIdx, 1);
@@ -739,7 +781,6 @@
 
           row.className = `p-3 flex flex-wrap items-center gap-2 transition ${task.done ? 'bg-slate-50/70' : 'bg-white hover:bg-slate-50/40'}`;
           row.innerHTML = `
-            <!-- 순서 이동 컨트롤 (드래그 핸들 + 위/아래 버튼) -->
             <div class="hide-in-report flex items-center gap-1 shrink-0 mr-0.5">
               <span class="cursor-grab active:cursor-grabbing text-slate-300 hover:text-slate-500 text-xs select-none px-0.5" title="마우스로 끌어다 순서 변경">⋮⋮</span>
               <div class="flex flex-col leading-none">
@@ -874,7 +915,6 @@
         done: false,
         memo: task.memo
       };
-      // 원본 바로 아래에 복제본 삽입
       appData.tasks.splice(idx + 1, 0, copy);
       saveData();
       renderCategoryCards();
@@ -1103,18 +1143,56 @@
     }
 
     // ==========================================
-    // TAB 3: 담당자 및 아이디·비밀번호 관리
+    // TAB 3: 담당자 및 아이디·비밀번호 관리 (맞춤 5대 분류 + 자유 편집)
     // ==========================================
+    function renderAccountPills() {
+      const container = document.getElementById('accountCategoryPills');
+      if (!container) return;
+
+      const allCount = appData.accounts.length;
+      let html = `
+        <button onclick="selectAccCatFilter('ALL')" class="px-3 py-1.5 rounded-full text-xs font-bold border transition ${
+          selectedAccCatFilter === 'ALL' ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-50'
+        }">전체 (${allCount})</button>
+      `;
+
+      appData.accountCategories.forEach(catName => {
+        const cnt = appData.accounts.filter(a => a.cat === catName).length;
+        const active = selectedAccCatFilter === catName;
+        html += `
+          <button onclick="selectAccCatFilter('${escapeJs(catName)}')" class="px-3 py-1.5 rounded-full text-xs font-semibold border transition ${
+            active ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-50'
+          }">${escapeHtml(catName)} (${cnt})</button>
+        `;
+      });
+
+      container.innerHTML = html;
+    }
+
+    function selectAccCatFilter(catName) {
+      selectedAccCatFilter = catName;
+      renderAccounts();
+    }
+
+    function updateAccountCategoryInline(accId, newCat) {
+      const acc = appData.accounts.find(a => a.id === accId);
+      if (!acc) return;
+      acc.cat = newCat;
+      saveData();
+      renderAccounts();
+      showToast(`'${newCat}' 분류로 변경되었습니다.`);
+    }
+
     function renderAccounts() {
+      renderAccountPills();
       const grid = document.getElementById('accountGrid');
       if (!grid) return;
-      const filterCat = document.getElementById('accountFilterCat').value;
       const keyword = document.getElementById('accountSearch').value.trim().toLowerCase();
 
       const filtered = appData.accounts.filter(acc => {
-        if (filterCat !== 'ALL' && acc.cat !== filterCat) return false;
+        if (selectedAccCatFilter !== 'ALL' && acc.cat !== selectedAccCatFilter) return false;
         if (keyword) {
-          const hay = `${acc.service} ${acc.user} ${acc.manager} ${acc.contact} ${acc.memo}`.toLowerCase();
+          const hay = `${acc.cat} ${acc.service} ${acc.user} ${acc.manager} ${acc.contact} ${acc.memo}`.toLowerCase();
           if (!hay.includes(keyword)) return false;
         }
         return true;
@@ -1127,13 +1205,23 @@
       }
 
       filtered.forEach(acc => {
+        const catOptions = appData.accountCategories.map(c =>
+          `<option value="${escapeHtml(c)}" ${c === acc.cat ? 'selected' : ''}>${escapeHtml(c)}</option>`
+        ).join('');
+        // 기존 구버전 분류명이 남아있는 경우 옵션에 보존
+        const extraOpt = !appData.accountCategories.includes(acc.cat)
+          ? `<option value="${escapeHtml(acc.cat)}" selected>${escapeHtml(acc.cat)}</option>`
+          : '';
+
         const card = document.createElement('div');
         card.className = 'border border-slate-200 rounded-xl p-4 bg-white hover:border-blue-300 transition shadow-sm flex flex-col justify-between space-y-3';
         card.innerHTML = `
           <div>
             <div class="flex items-start justify-between gap-2">
-              <div>
-                <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-50 text-blue-700">${escapeHtml(acc.cat)}</span>
+              <div class="flex-1">
+                <select onchange="updateAccountCategoryInline('${acc.id}', this.value)" class="text-[11px] font-bold px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-100 cursor-pointer focus:outline-none hover:bg-blue-100" title="클릭해서 분류 바로 변경">
+                  ${extraOpt}${catOptions}
+                </select>
                 <h4 class="text-sm font-bold text-slate-900 mt-1.5">${escapeHtml(acc.service)}</h4>
               </div>
               ${acc.url ? `<a href="${escapeHtml(acc.url)}" target="_blank" rel="noopener" class="text-[11px] font-semibold text-blue-600 hover:underline shrink-0">접속 ↗</a>` : ''}
@@ -1187,6 +1275,7 @@
     }
 
     function openAccountModal(accId = null) {
+      populateCategorySelects();
       const modal = document.getElementById('accountModal');
       if (accId) {
         const acc = appData.accounts.find(a => a.id === accId);
@@ -1204,6 +1293,9 @@
       } else {
         document.getElementById('accountModalTitle').textContent = '새 계정 · 담당자 등록';
         document.getElementById('editAccId').value = '';
+        if (selectedAccCatFilter !== 'ALL') {
+          document.getElementById('editAccCat').value = selectedAccCatFilter;
+        }
         document.getElementById('editAccService').value = '';
         document.getElementById('editAccUrl').value = '';
         document.getElementById('editAccUser').value = '';
@@ -1248,6 +1340,66 @@
       saveData();
       renderAccounts();
       showToast('삭제되었습니다.');
+    }
+
+    // 계정 분류 편집 모달 로직
+    function openAccCatModal() {
+      const list = document.getElementById('accCatEditList');
+      list.innerHTML = '';
+      appData.accountCategories.forEach((catName, idx) => {
+        const row = document.createElement('div');
+        row.className = 'flex items-center gap-2 bg-slate-50 p-2 rounded border border-slate-200';
+        row.innerHTML = `
+          <input type="text" value="${escapeHtml(catName)}" onchange="renameAccCategory(${idx}, this.value)" class="flex-1 px-2.5 py-1 rounded border border-slate-300 bg-white font-semibold" />
+          <button onclick="deleteAccCategory(${idx})" class="px-2 py-1 text-rose-600 hover:bg-rose-50 rounded">삭제</button>
+        `;
+        list.appendChild(row);
+      });
+      document.getElementById('accCatModal').classList.remove('hidden');
+    }
+
+    function renameAccCategory(idx, newName) {
+      const trimmed = newName.trim();
+      if (!trimmed) return;
+      const oldName = appData.accountCategories[idx];
+      appData.accountCategories[idx] = trimmed;
+      appData.accounts.forEach(a => {
+        if (a.cat === oldName) a.cat = trimmed;
+      });
+      if (selectedAccCatFilter === oldName) selectedAccCatFilter = trimmed;
+      saveData();
+      populateCategorySelects();
+      renderAccounts();
+    }
+
+    function addAccCategory() {
+      const name = document.getElementById('newAccCatName').value.trim();
+      if (!name || appData.accountCategories.includes(name)) return;
+      appData.accountCategories.push(name);
+      document.getElementById('newAccCatName').value = '';
+      saveData();
+      populateCategorySelects();
+      renderAccounts();
+      openAccCatModal();
+    }
+
+    function deleteAccCategory(idx) {
+      if (appData.accountCategories.length <= 1) {
+        alert('최소 1개의 분류는 유지해야 합니다.');
+        return;
+      }
+      const targetName = appData.accountCategories[idx];
+      if (!confirm(`'${targetName}' 분류를 삭제할까요? (해당 분류에 속한 항목은 첫 번째 분류로 이동합니다)`)) return;
+      appData.accountCategories.splice(idx, 1);
+      const fallback = appData.accountCategories[0];
+      appData.accounts.forEach(a => {
+        if (a.cat === targetName) a.cat = fallback;
+      });
+      if (selectedAccCatFilter === targetName) selectedAccCatFilter = 'ALL';
+      saveData();
+      populateCategorySelects();
+      renderAccounts();
+      openAccCatModal();
     }
 
     // ==========================================
@@ -1341,6 +1493,7 @@
               categories: parsed.categories,
               tasks: parsed.tasks,
               history: parsed.history || [],
+              accountCategories: parsed.accountCategories || [...DEFAULT_ACC_CATEGORIES],
               accounts: parsed.accounts || []
             };
             saveData();
@@ -1416,6 +1569,7 @@
           categories: remote.categories || appData.categories,
           tasks: remote.tasks || appData.tasks,
           history: remote.history || [],
+          accountCategories: remote.accountCategories || [...DEFAULT_ACC_CATEGORIES],
           accounts: remote.accounts || []
         };
         saveData(true);
@@ -1432,6 +1586,7 @@
             categories: remote.categories || appData.categories,
             tasks: remote.tasks || appData.tasks,
             history: remote.history || [],
+            accountCategories: remote.accountCategories || [...DEFAULT_ACC_CATEGORIES],
             accounts: remote.accounts || []
           };
           localStorage.setItem('workDashboardData_v3', JSON.stringify(appData));
