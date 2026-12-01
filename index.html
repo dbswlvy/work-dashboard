@@ -18,6 +18,7 @@
     .inline-edit-input { background: transparent; border: 1px solid transparent; border-radius: 0.375rem; transition: all 0.15s; }
     .inline-edit-input:hover { border-color: #cbd5e1; background-color: #ffffff; }
     .inline-edit-input:focus { border-color: #2563eb; background-color: #ffffff; outline: none; box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15); }
+    .drag-over-top { border-top: 2px solid #2563eb !important; }
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
@@ -85,7 +86,7 @@
     <!-- TAB 1: 실제 업무 (대분류 요약 + 투두리스트) -->
     <!-- ========================================== -->
     <section id="view-tasks" class="space-y-6">
-      <!-- 상단: 대표 보고용 대분류 요약 카드 (큰 카드 스타일 복원) -->
+      <!-- 상단: 대표 보고용 대분류 요약 카드 -->
       <div>
         <div class="flex items-center justify-between mb-3">
           <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
@@ -104,8 +105,8 @@
       <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-4 sm:p-5">
         <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100">
           <div>
-            <h3 class="text-base font-bold text-slate-800">실무 세부분류 체크리스트 (클릭해서 즉시 수정 가능)</h3>
-            <p class="text-xs text-slate-500 mt-0.5">업무 내용, 주기, 시작일을 클릭해 바로 수정할 수 있으며, 체크 시 [히스토리]에 자동 저장됩니다.</p>
+            <h3 class="text-base font-bold text-slate-800">실무 세부분류 체크리스트 (클릭 수정 및 순서 변경 가능)</h3>
+            <p class="text-xs text-slate-500 mt-0.5">좌측 ▲▼ 버튼이나 드래그로 순서를 변경할 수 있으며, 체크 시 [히스토리]에 자동 저장됩니다.</p>
           </div>
           <div class="hide-in-report flex items-center gap-2">
             <button onclick="resetCheckedTasks()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100 transition">
@@ -444,18 +445,25 @@
 
     const DEFAULT_DATA = {
       categories: [
-        { id: 'cat1', name: '디지털 광고 및 유입 관리', desc: '검색광고(파워링크/구글), GFA 운영 및 키워드·단가 최적화' },
-        { id: 'cat2', name: '콘텐츠 및 채널 운영', desc: '기업 블로그 정기 발행, 뉴스레터·EDM 제작 및 발송' },
-        { id: 'cat3', name: '이커머스(스토어) 운영', desc: '네이버 스마트스토어 상품 관리, 주간 경쟁사 가격 모니터링' },
-        { id: 'cat4', name: '세미나·이벤트 및 제작물', desc: '온/오프라인 세미나 기획·운영, 홍보물·판촉물 디자인' },
-        { id: 'cat5', name: '파트너사 캠페인 및 리드 관리', desc: '제조사별 MDF 캠페인 집행, 인바운드 문의 응대 및 갱신 관리' }
+        { id: 'cat1', name: '디지털 광고 · 유입 및 리드 관리', desc: '검색·배너 광고 운영 최적화 및 인바운드 고객 문의 영업 연계' },
+        { id: 'cat2', name: '콘텐츠 · SNS 및 뉴스레터 운영', desc: '기업 블로그·유튜브·인스타그램 채널 콘텐츠 제작 및 정기 뉴스레터·메일 발송' },
+        { id: 'cat3', name: '이커머스(스마트스토어) 운영', desc: '네이버 스마트스토어 입점 제품 가격 모니터링 및 판매가 설정' },
+        { id: 'cat4', name: '세미나 · 파트너 MDF 및 영업 지원', desc: '제조사 파트너 MDF 캠페인·세미나 실행 및 영업용 소개서·EDM 제작' },
+        { id: 'cat5', name: '브랜드 · 웹 및 사내 디자인 제작', desc: '홈페이지·랜딩페이지 UI 개편, 배너·팝업 및 사내외 인쇄·판촉물 디자인' }
       ],
       tasks: [
-        { id: 't1', catId: 'cat1', cycle: '주간', title: '네이버 파워링크 주요 키워드 입찰가 및 순위 점검', startDate: TODAY, endDate: '', done: false, memo: '' },
-        { id: 't2', catId: 'cat2', cycle: '주간', title: '기업 공식 블로그 정기 포스팅 작성 및 발행', startDate: TODAY, endDate: '', done: false, memo: '' },
-        { id: 't3', catId: 'cat2', cycle: '월간', title: '월간 정기 뉴스레터 디자인 및 대량 발송', startDate: TODAY, endDate: '', done: false, memo: '' },
-        { id: 't4', catId: 'cat3', cycle: '주간', title: '스마트스토어 주력 상품 경쟁사 단가 모니터링', startDate: TODAY, endDate: '', done: false, memo: '' },
-        { id: 't5', catId: 'cat5', cycle: '상시', title: '홈페이지 인바운드 견적 문의 영업팀 배정 및 응대', startDate: TODAY, endDate: '', done: false, memo: '' }
+        { id: 't1', catId: 'cat1', cycle: '상시', title: '구글 광고 운영 및 성과 점검', startDate: TODAY, endDate: '', done: false, memo: '' },
+        { id: 't2', catId: 'cat1', cycle: '상시', title: '네이버 광고(파워링크, GFA) 운영 및 최적화', startDate: TODAY, endDate: '', done: false, memo: '' },
+        { id: 't3', catId: 'cat1', cycle: '상시', title: '인바운드 문의 건 영업사원 배정 및 엑셀 데이터 정리', startDate: TODAY, endDate: '', done: false, memo: '' },
+        { id: 't4', catId: 'cat2', cycle: '주간', title: '주 2회 기업 공식 블로그 포스팅 작성 및 발행', startDate: TODAY, endDate: '', done: false, memo: '' },
+        { id: 't5', catId: 'cat2', cycle: '월간', title: '월간 정기 뉴스레터 제작 및 발송', startDate: TODAY, endDate: '', done: false, memo: '' },
+        { id: 't6', catId: 'cat2', cycle: '월간', title: '신규 고객 대상 웰컴메일 발송', startDate: TODAY, endDate: '', done: false, memo: '' },
+        { id: 't7', catId: 'cat2', cycle: '월간', title: '유튜브 숏폼 영상 기획 및 제작', startDate: TODAY, endDate: '', done: false, memo: '' },
+        { id: 't8', catId: 'cat2', cycle: '월간', title: '월 2회 숏폼 콘텐츠 인스타그램 업로드', startDate: TODAY, endDate: '', done: false, memo: '' },
+        { id: 't9', catId: 'cat2', cycle: '월간', title: '월 1회 숏폼 콘텐츠 유튜브 업로드', startDate: TODAY, endDate: '', done: false, memo: '' },
+        { id: 't10', catId: 'cat3', cycle: '주간', title: '네이버 스마트스토어 Autodesk 제품 가격 체크 및 설정', startDate: TODAY, endDate: '', done: false, memo: '' },
+        { id: 't11', catId: 'cat3', cycle: '월간', title: '네이버 스마트스토어 기타 제품군 가격 체크 및 설정', startDate: TODAY, endDate: '', done: false, memo: '' },
+        { id: 't12', catId: 'cat4', cycle: '프로젝트', title: '[분기] Adobe MDF 캠페인 기획 및 세미나 운영', startDate: TODAY, endDate: '', done: false, memo: '' }
       ],
       history: [],
       accounts: []
@@ -465,6 +473,7 @@
     let selectedCategoryFilter = 'ALL';
     let db = null;
     let unsubscribeSnapshot = null;
+    let draggedTaskId = null;
 
     window.addEventListener('DOMContentLoaded', () => {
       document.getElementById('newTaskStart').value = TODAY;
@@ -503,7 +512,6 @@
       document.getElementById('badge-accounts').textContent = appData.accounts.length;
     }
 
-    // W 로고 클릭 시 메인 화면 이동
     function goHome() {
       selectedCategoryFilter = 'ALL';
       switchTab('tasks');
@@ -555,7 +563,7 @@
     }
 
     // ==========================================
-    // TAB 1: 대분류 카드 (큰 카드 스타일 복원) & 투두리스트
+    // TAB 1: 대분류 카드 & 투두리스트 (순서 변경 지원)
     // ==========================================
     function renderCategoryCards() {
       const container = document.getElementById('categoryCards');
@@ -603,6 +611,64 @@
       renderTasks();
     }
 
+    // 세부분류 순서 변경 (버튼 위/아래 이동)
+    function moveTaskOrder(taskId, direction) {
+      const target = appData.tasks.find(t => t.id === taskId);
+      if (!target) return;
+
+      // 같은 대분류 + 같은 완료 상태 그룹 내에서 인덱스 찾기
+      const siblings = appData.tasks.filter(t => t.catId === target.catId && t.done === target.done);
+      const localIdx = siblings.findIndex(t => t.id === taskId);
+      const swapLocalIdx = localIdx + direction;
+      if (swapLocalIdx < 0 || swapLocalIdx >= siblings.length) return;
+
+      const swapTarget = siblings[swapLocalIdx];
+      const globalIdxA = appData.tasks.findIndex(t => t.id === target.id);
+      const globalIdxB = appData.tasks.findIndex(t => t.id === swapTarget.id);
+
+      [appData.tasks[globalIdxA], appData.tasks[globalIdxB]] = [appData.tasks[globalIdxB], appData.tasks[globalIdxA]];
+      saveData();
+      renderTasks();
+    }
+
+    // 세부분류 순서 변경 (드래그 앤 드롭)
+    function handleTaskDragStart(e, taskId) {
+      draggedTaskId = taskId;
+      e.dataTransfer.effectAllowed = 'move';
+    }
+
+    function handleTaskDragOver(e) {
+      e.preventDefault();
+      e.currentTarget.classList.add('drag-over-top');
+    }
+
+    function handleTaskDragLeave(e) {
+      e.currentTarget.classList.remove('drag-over-top');
+    }
+
+    function handleTaskDrop(e, targetTaskId) {
+      e.preventDefault();
+      e.currentTarget.classList.remove('drag-over-top');
+      if (!draggedTaskId || draggedTaskId === targetTaskId) return;
+
+      const fromIdx = appData.tasks.findIndex(t => t.id === draggedTaskId);
+      const toIdx = appData.tasks.findIndex(t => t.id === targetTaskId);
+      if (fromIdx === -1 || toIdx === -1) return;
+
+      // 다른 대분류로 드래그한 경우 대분류 ID도 자동 맞춰줌
+      appData.tasks[fromIdx].catId = appData.tasks[toIdx].catId;
+
+      const [moved] = appData.tasks.splice(fromIdx, 1);
+      const newToIdx = appData.tasks.findIndex(t => t.id === targetTaskId);
+      appData.tasks.splice(newToIdx, 0, moved);
+
+      draggedTaskId = null;
+      saveData();
+      renderCategoryCards();
+      renderTasks();
+      showToast('업무 순서가 변경되었습니다.');
+    }
+
     function updateTaskField(taskId, field, value) {
       const task = appData.tasks.find(t => t.id === taskId);
       if (!task) return;
@@ -626,14 +692,16 @@
 
       targetCats.forEach(cat => {
         const items = appData.tasks.filter(t => t.catId === cat.id);
-        const sorted = [...items.filter(i => !i.done), ...items.filter(i => i.done)];
+        const undoneItems = items.filter(i => !i.done);
+        const doneItems = items.filter(i => i.done);
+        const sorted = [...undoneItems, ...doneItems];
 
         const group = document.createElement('div');
         group.className = 'border border-slate-200 rounded-lg overflow-hidden';
         group.innerHTML = `
           <div class="bg-slate-50 px-3.5 py-2 border-b border-slate-200 flex items-center justify-between">
             <span class="text-xs font-bold text-slate-800">${escapeHtml(cat.name)}</span>
-            <span class="text-[11px] text-slate-500">${items.filter(i => i.done).length}/${items.length} 완료</span>
+            <span class="text-[11px] text-slate-500">${doneItems.length}/${items.length} 완료</span>
           </div>
           <div class="divide-y divide-slate-100" id="task-group-${cat.id}"></div>
         `;
@@ -646,6 +714,11 @@
         }
 
         sorted.forEach(task => {
+          const siblings = task.done ? doneItems : undoneItems;
+          const posIdx = siblings.findIndex(s => s.id === task.id);
+          const isFirst = posIdx === 0;
+          const isLast = posIdx === siblings.length - 1;
+
           const cycleBadge = {
             '상시': 'bg-slate-100 text-slate-600',
             '주간': 'bg-blue-50 text-blue-600',
@@ -658,8 +731,23 @@
           ).join('');
 
           const row = document.createElement('div');
+          row.draggable = true;
+          row.ondragstart = (e) => handleTaskDragStart(e, task.id);
+          row.ondragover = handleTaskDragOver;
+          row.ondragleave = handleTaskDragLeave;
+          row.ondrop = (e) => handleTaskDrop(e, task.id);
+
           row.className = `p-3 flex flex-wrap items-center gap-2 transition ${task.done ? 'bg-slate-50/70' : 'bg-white hover:bg-slate-50/40'}`;
           row.innerHTML = `
+            <!-- 순서 이동 컨트롤 (드래그 핸들 + 위/아래 버튼) -->
+            <div class="hide-in-report flex items-center gap-1 shrink-0 mr-0.5">
+              <span class="cursor-grab active:cursor-grabbing text-slate-300 hover:text-slate-500 text-xs select-none px-0.5" title="마우스로 끌어다 순서 변경">⋮⋮</span>
+              <div class="flex flex-col leading-none">
+                <button type="button" onclick="moveTaskOrder('${task.id}', -1)" ${isFirst ? 'disabled' : ''} class="text-[9px] px-1 py-0.5 rounded ${isFirst ? 'text-slate-200 cursor-not-allowed' : 'text-slate-500 hover:bg-slate-200 hover:text-slate-800'}" title="위로 이동">▲</button>
+                <button type="button" onclick="moveTaskOrder('${task.id}', 1)" ${isLast ? 'disabled' : ''} class="text-[9px] px-1 py-0.5 rounded ${isLast ? 'text-slate-200 cursor-not-allowed' : 'text-slate-500 hover:bg-slate-200 hover:text-slate-800'}" title="아래로 이동">▼</button>
+              </div>
+            </div>
+
             <input type="checkbox" ${task.done ? 'checked' : ''} onchange="toggleTask('${task.id}')" class="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer shrink-0" />
             <select onchange="updateTaskField('${task.id}', 'cycle', this.value)" class="text-[11px] font-semibold px-1.5 py-1 rounded ${cycleBadge} shrink-0 cursor-pointer focus:outline-none">
               ${cycleOptions}
@@ -730,7 +818,7 @@
       const startDate = document.getElementById('newTaskStart').value || TODAY;
       if (!title) return;
 
-      appData.tasks.unshift({
+      appData.tasks.push({
         id: 't_' + Date.now(),
         catId,
         cycle,
@@ -773,9 +861,10 @@
     }
 
     function duplicateTask(taskId) {
-      const task = appData.tasks.find(t => t.id === taskId);
-      if (!task) return;
-      appData.tasks.unshift({
+      const idx = appData.tasks.findIndex(t => t.id === taskId);
+      if (idx === -1) return;
+      const task = appData.tasks[idx];
+      const copy = {
         id: 't_' + Date.now(),
         catId: task.catId,
         cycle: task.cycle,
@@ -784,11 +873,13 @@
         endDate: '',
         done: false,
         memo: task.memo
-      });
+      };
+      // 원본 바로 아래에 복제본 삽입
+      appData.tasks.splice(idx + 1, 0, copy);
       saveData();
       renderCategoryCards();
       renderTasks();
-      showToast('업무 항목이 복제되었습니다.');
+      showToast('업무 항목이 바로 아래에 복제되었습니다.');
     }
 
     function deleteTask(taskId) {
